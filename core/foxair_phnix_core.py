@@ -13,7 +13,7 @@ try:
 except Exception:  # pyserial optional, nur fuer COM-Port Transport
     serial = None
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from cloud.warmlink_codes import warmlink_service_metadata
 
@@ -44,30 +44,6 @@ WORD_LEN_TYPES = {
     0x07D1,  # 2001
     0x082B,  # 2091
 }
-
-CONTACT_BIT_MAP_2034 = {
-    0: ("S01 Hochdruckschalter", "0=ein / 1=aus", True),
-    1: ("S02 Niederdruckschalter", "0=ein / 1=aus", True),
-    2: ("S03 Wasserflussschalter", "0=ein / 1=aus", True),
-    3: ("S04 Überhitzungsschalter elektrischer Heizer", "0=ein / 1=aus", True),
-    4: ("S05 Fern-AN/AUS", "0=ein / 1=aus", True),
-    5: (
-        "S06 Fernheizung/Kühlung / Remote Heat-Cool",
-        "0=ein / 1=aus; Reverse-Engineering-Vermutung: möglicherweise DIN2 und bei 1463=1 gemeinsamer analoger externer AT-Pfad; nicht bestätigt",
-        True,
-    ),
-    6: ("S07 Warmwasserschalter", "0=ein / 1=aus", True),
-    7: ("S08 Reserviert / unbekannt", "", False),
-    8: ("S09 Reserviert / unbekannt", "", False),
-    9: ("S10 Heizen/Kühlen AN/AUS", "0=ein / 1=aus", True),
-    10: ("S11 Reserviert / unbekannt", "", False),
-    11: ("S12 Reserviert / unbekannt", "", False),
-    12: ("SG Kontakt 1", "Klemme 1–2 / AI-DI16 / Remote On/Off / Fernschalter; 0=Aus / 1=Ein", False),
-    13: ("SG Kontakt 2", "Klemme 7–8 / DIN_1 / Heat/Cool On/Off / PV-Kontakt; 0=Aus / 1=Ein", False),
-    14: ("S15 Reserviert / unbekannt", "", False),
-    15: ("S16 Reserviert / unbekannt", "", False),
-}
-
 
 def s16(value: int) -> int:
     return value - 0x10000 if value & 0x8000 else value
@@ -227,10 +203,103 @@ class RegisterInfo:
 def validate_register_write_value(value: int, info: RegisterInfo) -> int:
     """Validate a raw write value against safety limits from the mapping."""
     raw_value = int(value)
+    metadata = info.metadata or {}
+    if metadata.get("write_allowed") is False:
+        raise ValueError("Register ist nur lesbar.")
+    if metadata.get("byte_fields"):
+        raise ValueError("Gepacktes Register: ein einzelnes Bytefeld im Registerdialog auswählen.")
+    return _validate_write_constraints(raw_value, metadata, info.write_min)
+
+
+def _validate_write_constraints(raw_value: int, metadata: Mapping[str, Any], minimum: int | None) -> int:
+    maximum = metadata.get("write_max")
+    choices = metadata.get("value_map", {}) if metadata.get("write_enum") else None
+    if (minimum is not None or maximum is not None or choices is not None) and not -32768 <= raw_value <= 65535:
+        raise ValueError("Schreibwert liegt außerhalb des 16-Bit-Bereichs.")
     signed_value = s16(raw_value & 0xFFFF)
-    if info.write_min is not None and signed_value < int(info.write_min):
-        raise ValueError(f"Schreibwert muss mindestens {info.write_min} sein")
+    if minimum is not None and signed_value < int(minimum):
+        raise ValueError(f"Schreibwert muss mindestens {minimum} sein")
+    if maximum is not None and signed_value > int(maximum):
+        raise ValueError(f"Schreibwert darf höchstens {maximum} sein")
+    if choices is not None and str(signed_value) not in choices:
+        raise ValueError("Schreibwert ist keine unterstützte Auswahl.")
     return raw_value
+
+
+BYTE_SHIFTS = {"low": 0, "high": 8}
+
+
+def replace_word_byte(word: int, position: str, byte: int) -> int:
+    shift = BYTE_SHIFTS[position]
+    return (word & (0xFFFF ^ (0xFF << shift))) | (byte << shift)
+
+
+def validate_byte_field(info: RegisterInfo, position: str, byte: int) -> int:
+    fields = (info.metadata or {}).get("byte_fields", {})
+    field = fields.get(position) if position in BYTE_SHIFTS else None
+    if not field or field.get("write_allowed") is not True:
+        raise ValueError("Bytefeld ist nur lesbar oder unbekannt.")
+    if not 0 <= byte <= 255:
+        raise ValueError("Bytewert liegt außerhalb von 0 bis 255.")
+    return _validate_write_constraints(byte, field, field.get("write_min"))
+
+
+def update_register_byte(info: RegisterInfo, word: int, position: str, byte: int) -> int:
+    if word is None or not 0 <= word <= 0xFFFF:
+        raise ValueError("Aktuelles Registerwort fehlt oder ist ungültig.")
+    return replace_word_byte(word, position, validate_byte_field(info, position, byte))
+
+
+def unavailable_register_value(
+    metadata: Mapping[str, Any], value, context: Mapping[int, int | float] | None = None, *, engineering=False,
+) -> str:
+    """Interpret diagnostics only with the context from their own transport."""
+    if value is None:
+        return "Nicht verfügbar"
+    rules = metadata.get("availability", {})
+    context = context or {}
+    for address, allowed in rules.get("requires", {}).items():
+        other = context.get(int(address))
+        if (other is not None and other not in allowed) or (other is None and rules.get("require_context")):
+            return "Nicht verfügbar (Konfiguration)"
+    for address, mask in rules.get("fault_bits", {}).items():
+        other = context.get(int(address))
+        if other is not None and int(other) & mask:
+            return "Nicht verfügbar (Sensor/Kommunikation)"
+    for address, minimum in rules.get("engineering_baseline_min", {}).items():
+        other = context.get(int(address))
+        if other is not None and (other if engineering else s16(int(other)) / 10) < minimum:
+            return "Nicht verfügbar (Feuchtewert)"
+    if bounds := rules.get("engineering_bounds"):
+        physical = value if engineering else numeric_value_by_type(value, metadata.get("type", "RAW"))
+        if not bounds[0] <= physical <= bounds[1]:
+            return "Ungültiger Messwert"
+    if rules.get("ambiguous_zero") and value == 0:
+        return "Nicht verfügbar (Rohwert 0 mehrdeutig)"
+    return ""
+
+
+def format_register_value(raw_value: int | None, info: RegisterInfo, context=None, *, unit=None) -> str:
+    metadata = info.metadata or {}
+    if reason := unavailable_register_value(metadata, raw_value, context):
+        return reason
+    if fields := metadata.get("byte_fields"):
+        parts = []
+        for position, field in fields.items():
+            value = (raw_value >> BYTE_SHIFTS[position]) & 0xFF
+            choices = {int(key): label for key, label in field.get("value_map", {}).items()}
+            if value and field.get("nonzero_label"):
+                choices.setdefault(value, field["nonzero_label"])
+            text = format_value_by_type(value, field["type"], choices, unit=field.get("unit"))
+            parts.append(f"{field['code']} {text}")
+        return " | ".join(parts)
+    if metadata.get("cloud_local_unit") and info.dtype == "RAW":
+        display = f"0x{raw_value & 0xFFFF:04X}"
+    else:
+        display = format_value_by_type(raw_value, info.dtype, info.value_map, info.bit_map,
+                                       unit=unit or metadata.get("unit"), compact=info.bitfield_compact)
+    qualifier = metadata.get("availability", {}).get("conditional_label")
+    return f"{display} ({qualifier})" if qualifier else display
 
 
 @dataclass
@@ -751,6 +820,7 @@ def decode_frame(parsed, regmap: RegisterMap) -> DecodedFrame:
     ts = time.time()
 
     for block_type, base, _offset, _meta, words, _note in extract_register_blocks(typ, length_field, payload, mode):
+        context = {base + idx: value for idx, value in enumerate(words)}
         for idx, raw_value in enumerate(words):
             reg = base + idx
             info = regmap.get(reg)
@@ -769,10 +839,8 @@ def decode_frame(parsed, regmap: RegisterMap) -> DecodedFrame:
                 frame_type=block_type,
                 raw_value=raw_value,
                 signed_value=s16(raw_value),
-                display_value=format_value_by_type(
-                    raw_value, dtype, None if service_meta else info.value_map,
-                    None if service_meta else info.bit_map,
-                ),
+                display_value=(format_value_by_type(raw_value, dtype) if service_meta
+                               else format_register_value(raw_value, info, context)),
                 name=name,
                 dtype=dtype,
                 timestamp=ts,
@@ -830,6 +898,7 @@ def decode_read_response_registers(frame: DecodedFrame, start_reg: int, regmap: 
     words = u16be_words(frame.payload)
     ts = time.time()
     regs: List[DecodedRegister] = []
+    context = {start_reg + idx: value for idx, value in enumerate(words)}
     for idx, raw_value in enumerate(words):
         reg_no = start_reg + idx
         info = regmap.get(reg_no)
@@ -846,10 +915,8 @@ def decode_read_response_registers(frame: DecodedFrame, start_reg: int, regmap: 
             frame_type=start_reg,
             raw_value=raw_value,
             signed_value=s16(raw_value),
-            display_value=format_value_by_type(
-                raw_value, dtype, None if service_meta else info.value_map,
-                None if service_meta else info.bit_map,
-            ),
+            display_value=(format_value_by_type(raw_value, dtype) if service_meta
+                           else format_register_value(raw_value, info, context)),
             name=name,
             dtype=dtype,
             timestamp=ts,
@@ -863,15 +930,28 @@ def get_write_value(payload: bytes) -> Optional[int]:
     return None
 
 
-def decode_contact_bits(value: int) -> List[Tuple[int, int, str, str, str]]:
+def decode_contact_bits(value: int, definition=None) -> List[Tuple[int, int, str, str, str]]:
+    if definition is None:
+        from cloud.register_resolver import current_register_definitions
+
+        definition = current_register_definitions().get("2034", {})
+    names = definition.get("bit_map", {})
+    descriptions = definition.get("bit_descriptions", {})
+    active_low = definition.get("contact_active_low_bits", [])
+    unassigned = definition.get("contact_unassigned_bits", [])
+    unknown_polarity = definition.get("contact_unknown_polarity_bits", [])
     rows = []
     for bit in range(16):
         bit_value = (value >> bit) & 1
-        name, meaning, zero_is_on = CONTACT_BIT_MAP_2034.get(bit, (f"Bit {bit} / unbekannt", "", False))
-        status_on = bit_value == 0 if zero_is_on else bit_value == 1
-        state = "Ein" if status_on else "Aus"
-        if not meaning:
-            meaning = "reserviert / Bedeutung unbekannt"
+        name = names.get(str(bit), f"Bit {bit} / unbekannt")
+        if bit in unassigned or bit in unknown_polarity:
+            state = "–"
+            polarity = "Unbelegt" if bit in unassigned else "Polarität offen"
+        else:
+            inverted = bit in active_low
+            state = "Ein" if bool(bit_value) != inverted else "Aus"
+            polarity = "0=ein / 1=aus" if inverted else "0=aus / 1=ein"
+        meaning = descriptions.get(str(bit), polarity)
         rows.append((bit, bit_value, name, state, meaning))
     return rows
 

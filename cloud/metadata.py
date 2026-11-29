@@ -9,7 +9,7 @@ from functools import lru_cache
 import json
 from pathlib import Path
 
-from cloud.register_resolver import current_register_definitions, resolve_cloud_register
+from cloud.register_resolver import current_register_definitions, resolve_cloud_field, resolve_cloud_register
 
 
 def explicit_unit(metadata: Mapping[str, Any] | None) -> str:
@@ -25,16 +25,20 @@ def resolve_cloud_unit(
     definition: Mapping[str, Any] | None = None,
 ) -> str:
     """Live unit > confirmed local definition > static hint > no unit."""
+    register = resolve_cloud_register(code, hint)
+    local = definition
+    if local is None and register is not None:
+        local = current_register_definitions().get(str(register), {})
+    if hint.get("ignore_live_unit") or (local or {}).get("cloud_local_unit"):
+        return explicit_unit(local)
     unit = explicit_unit(live)
     if unit:
         return unit
-    register = resolve_cloud_register(code, hint)
     if register is not None:
-        local = definition if definition is not None else current_register_definitions().get(str(register), {})
         unit = explicit_unit(local)
         if unit:
             return unit
-    return explicit_unit(hint)
+    return explicit_unit(resolve_cloud_field(code, hint)) or explicit_unit(hint)
 
 
 def audit_cloud_units(hints: Mapping[str, Mapping[str, Any]], definitions=None) -> dict[str, Any]:

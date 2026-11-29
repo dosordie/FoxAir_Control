@@ -151,7 +151,7 @@ def test_additive_coverage_keeps_work_baseline_and_exact_literal_codes():
     assert set(WARMLINK_IOS308_CODES) <= set(ALL_WARMLINK_CLOUD_CODES)
     assert set(WARMLINK_IOS308_CODES) <= set(WARMLINK_644_DISCOVERY_CODES)
     assert len(ALL_WARMLINK_CLOUD_CODES) == len(set(ALL_WARMLINK_CLOUD_CODES)) == 510
-    assert len(WARMLINK_644_DISCOVERY_CODES) == len(set(WARMLINK_644_DISCOVERY_CODES)) == 535
+    assert len(WARMLINK_644_DISCOVERY_CODES) == len(set(WARMLINK_644_DISCOVERY_CODES)) == 561
     assert "S01~S11" in WARMLINK_IOS308_CODES and "O25~O27" in WARMLINK_IOS308_CODES
 
 
@@ -265,13 +265,18 @@ def test_empty_app_candidates_do_not_abort_a_valid_discovered_session(monkeypatc
     assert all(row["cloud_supported"] is None for row in worker.session.rows.values())
 
 
-def test_app_observations_do_not_replace_existing_app_labels_or_become_reviewed_hints():
+def test_ios308_observation_stays_separate_from_reviewed_v35_field():
+    from cloud.warmlink_ios308_catalog import ios308_code_metadata
     from cloud.warmlink_codes import code_display_name, merged_cloud_metadata
+    observation = ios308_code_metadata("O12")
+    assert observation["app_observation_only"] is True
+    assert observation["confidence"] == "unknown"
     metadata = merged_cloud_metadata("O12")
-    assert metadata["app_observation_only"] is True
-    assert metadata["cloud_hint_known"] is False
+    assert metadata["confidence"] == "confirmed-field"
+    assert (metadata["field_register"], metadata["bit"]) == (2019, 11)
+    assert metadata["app_label_644"] == "Crankcase Heater"
     assert metadata["modbus_mapped"] is False and metadata["write_confirmed"] is False
-    assert code_display_name("O12") == metadata["app_label_644"]
+    assert "Kurbelgehäuseheizung" in code_display_name("O12")
 
 
 def test_service_metadata_only_applies_to_its_explicit_slave_namespace():

@@ -81,7 +81,7 @@ Besonders relevant sind die erweiterten Remote-/Optimierungspfade:
 
 Die direkten RAM-Engineering-Korrekturen **8802–8808** und die Auswahl über **MAIN:1334/1540** sind in [Engineering-Register V3.5](register_engineering_v35.md) dokumentiert. Insbesondere wirkt 8803 regulär nur bei 1334=0 und 1540=0, nicht bei SG01=7 (auch nicht in Neutral). 2014/2016 spiegeln dasselbe betriebsabhängige Sollwertfeld; 2013 ist ein gesondertes internes Feld.
 
-`MAIN:1492` enthält im **High Byte** den Korrekturfaktor des 8055-Pfads und im **Low Byte** den Hardware-Eingangsselector. Beide Bytes sind persistente Engineeringparameter. `MAIN:1430` existierte bereits vor V3.5; in V3.5 ist zusätzlich seine Verwendung als Gate des **8055-Pfads** bestätigt.
+`MAIN:1492` enthält im **High Byte** den persistenten Faktor R85 für positive Raumtemperaturkompensation. Lokale S-Zonen liefern die Abweichung direkt. In T-Zonen kann `8055` mit Freigabe über `MAIN:1430` die Abweichung liefern. Das **Low Byte** H54 wählt den digitalen Ausgangsstatus für HYD61. Details stehen im [Desktop-Registeraudit V3.5](warmlink_register_audit_v35.md).
 
 Der App-Modus **AI Saving** über `SG01 / MAIN:1334 = 4` gehört zum älteren Remote-Komplex um **8001/8004/8006**, **0x20016A54** und **MAIN1691/1692**, der bereits in V3.4 existiert. Ein interner Setter `SG01=4 -> MAIN1540=1` ist nicht bestätigt: **SG01=4 ist nicht MAIN1540=1**.
 

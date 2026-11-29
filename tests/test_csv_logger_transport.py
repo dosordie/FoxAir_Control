@@ -59,6 +59,7 @@ def test_logger_uses_real_central_request_mapping_and_decoder_on_existing_io(win
     assert len(rows) == 2 and rows[1][1] == backend
     assert rows[1][rows[0].index("2048")] == "45.3"
     assert rows[1][rows[0].index("2034")] == "65535"
+    assert rows[1][rows[0].index("2068")] == ""
     assert window.worker is io_worker and window.connected
     assert "DEBUG Pending-Read" not in window.log_text.toPlainText()
     assert "Datensatz 1 geschrieben" not in window.log_text.toPlainText()

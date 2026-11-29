@@ -168,7 +168,7 @@
   },
   "1035": {
     "default": "0",
-    "description": "0-Auslasswassertemp 1-Raumtemp. 2-Puffertanktemp. 3- Einlasswassertemp",
+    "description": "Zentrale Istwertquelle: 0 T02, 1 lokaler BT-Raumfühler, 2 Puffer/T07, 3 T01. Die Zonenfühler 2160–2162 und der Taupunktsensor DP4 sind separate Quellen. H25=2 aktiviert in den Heizmodi 1/3 die Z22-Pufferverriegelung der Zonenpumpen.",
     "source": "v36 Beschreibung/App-Review",
     "source_app_video": "ScreenRecording_06-13-2026_Parameterblock1"
   },
@@ -492,7 +492,7 @@
   },
   "1076": {
     "default": "35.0°C",
-    "description": "Z07 / Zone 2 Mixing Target Outlet WT (Warmlink-App Z-Block). Sichtbarer App-Default: 35.0°C. Alte Notiz: selbst getestet; Quelle Forum; alter Name: Z07 / Forum - Zone 1 mixing target outlet WT : 35 C",
+    "description": "Fester Mischwasser-Heizsollwert Zone 2, sobald Z17 keine Heizkurve wählt. Die Mischwasser-Isttemperatur steht in 2161.",
     "source": "Warmlink-App Video 2026-06-14 + vorhandene ASM/XLS-Zuordnung"
   },
   "1077": {
@@ -512,7 +512,7 @@
   },
   "1080": {
     "default": "0%",
-    "description": "Z08 / Mixing Valve Manual Adjustment Ratio (0% for Auto Control) (Warmlink-App Z-Block). Sichtbarer App-Default: 0%. Alte Notiz: selbst getestet / Quelle ASM; vorher: Reserviert",
+    "description": "0 wählt Automatik, 1–100 geben einen manuellen Zielwert in ganzen Prozentpunkten vor. Schutz-/Sonderpfade können Vorrang haben.",
     "source": "Warmlink-App Video 2026-06-14 + vorhandene ASM/XLS-Zuordnung"
   },
   "1081": {
@@ -531,7 +531,7 @@
   },
   "1082": {
     "default": "150s",
-    "description": "Z09 / Mixing Valve Opening Time (Warmlink-App Z-Block). Sichtbarer App-Default: 150s. Alte Notiz: selbst getestet jetzt 150 / Quelle ASM; vorher: Reserviert - ?",
+    "description": "Laufzeit für den ganzen Stellweg in Richtung steigender modellierter Position. Die physische Ventilrichtung hängt von der Verdrahtung ab.",
     "source": "Warmlink-App Video 2026-06-14 + vorhandene ASM/XLS-Zuordnung"
   },
   "1083": {
@@ -550,12 +550,12 @@
   },
   "1084": {
     "default": "150s",
-    "description": "Z10 / Mixing Valve Closing Time (Warmlink-App Z-Block). Sichtbarer App-Default: 150s. Alte Notiz: selbst getestet jetzt 150 / Quelle ASM; vorher: Reserviert",
+    "description": "Laufzeit für den ganzen Stellweg in Richtung fallender modellierter Position. Die physische Ventilrichtung hängt von der Verdrahtung ab.",
     "source": "Warmlink-App Video 2026-06-14 + vorhandene ASM/XLS-Zuordnung"
   },
   "1085": {
     "default": "2.0",
-    "description": "Z11 / Mixing Valve Adjustment P(PID) (Warmlink-App Z-Block). Sichtbarer App-Default: 2.0. Alte Notiz: selbst getestet jetzt 20 / Quelle ASM; vorher: Reserviert",
+    "description": "Proportionalfaktor des aktiven Mischer-PI, signed RAW / 10. Der D-Anteil ist in der Firmware null.",
     "source": "Warmlink-App Video 2026-06-14 + vorhandene ASM/XLS-Zuordnung"
   },
   "1086": {
@@ -571,7 +571,7 @@
   },
   "1088": {
     "default": "0.2",
-    "description": "Z12 / Mixing Valve Adjustment I(PID) (Warmlink-App Z-Block). Sichtbarer App-Default: 0.2. Alte Notiz: selbst getestet jetzt 2 / Quelle ASM; vorher: Reserviert",
+    "description": "Integralfaktor des aktiven Mischer-PI, signed RAW / 10.",
     "source": "Warmlink-App Video 2026-06-14 + vorhandene ASM/XLS-Zuordnung"
   },
   "1089": {
@@ -590,7 +590,7 @@
   },
   "1090": {
     "default": "2min",
-    "description": "Z13 / Mixing Valve PID Period (Warmlink-App Z-Block). Sichtbarer App-Default: 2min. Alte Notiz: selbst getestet jetzt 2 / Quelle ASM; vorher: Reserviert",
+    "description": "Auswertungsintervall des Mischer-PI in Minuten.",
     "source": "Warmlink-App Video 2026-06-14 + vorhandene ASM/XLS-Zuordnung"
   },
   "1091": {
@@ -1035,12 +1035,12 @@
   },
   "1134": {
     "default": "0%",
-    "description": "Z14 / Steps of Mixing Valve in Cooling (Warmlink-App Z-Block). Sichtbarer App-Default: 0%. Alte Notiz: selbst getestet / Quelle ASM; vorher: Reserviert",
+    "description": "Feste modellierte Zielposition im regulären Kühlbetrieb. 0 kann die automatische Zonenpumpe 2 im Kühlbetrieb sperren.",
     "source": "Warmlink-App Video 2026-06-14 + vorhandene ASM/XLS-Zuordnung"
   },
   "1135": {
     "default": "40.0°C",
-    "description": "Z15 / Zone 2 Max. Water Target Temp. (Warmlink-App Z-Block). Sichtbarer App-Default: 40.0°C. Alte Notiz: selbst getestet - jetzt 400 / Quelle ASM; vorher: Reserviert",
+    "description": "Mischwassertemperatur-Schwelle für die Mischerfehlerqualifikation. Wiederholte Vorfälle können ERR02 Bit 15 (E122) setzen.",
     "source": "Warmlink-App Video 2026-06-14 + vorhandene ASM/XLS-Zuordnung"
   },
   "1136": {
@@ -1399,7 +1399,7 @@
   },
   "1198": {
     "default": "30",
-    "description": "0 bis 120 min",
+    "description": "Pausendauer im Intervallbetrieb. Der WW-Zirkulationspfad nutzt sie bei H40=1 und P18=1. P02 wird auch im Hauptpumpen-Intervallpfad verwendet.",
     "source": "Warmlink-App Video + XLS",
     "range": {
       "min": 0,
@@ -1413,7 +1413,7 @@
   },
   "1199": {
     "default": "3",
-    "description": "0 bis 30 min",
+    "description": "Einschaltdauer im Intervallbetrieb. Bei H40=1 und P18=1 beginnt ein freigegebenes WW-Zirkulationszeitfenster damit. P03=0 ergibt dort keine EIN-Zeit.",
     "source": "Warmlink-App Video + XLS",
     "range": {
       "min": 0,
@@ -2143,7 +2143,7 @@
     "source_app_video": "App-Video A-Block ScreenRecording_06-13-2026 10-50-12; v38"
   },
   "1345": {
-    "description": "H40: External Pump Selection / Externe Pumpenauswahl. Live getestet. Werte: 0=Hot Water Pump, 1=Warm Water Circulation Pump, 2=Off Signal when defrosting. ASM-Zusatz: 2541H beeinflusst Timer-/Pumpen-Seitenauswahl.",
+    "description": "Wählt die Funktion des PB2-Ausgangs (bei H30=1 Ausgangsanforderung an Unit05). P18 wirkt nur bei H40=1. MAIN2019 Bit 5 zeigt den Ausgangsstatus.",
     "source": "User live test 2026-06-19 + Display-FW ASM"
   },
   "1346": {
@@ -2162,15 +2162,15 @@
     "source": "Warmlink-App Video + ASM DEMONS.ASM + user live test 2026-06-14"
   },
   "1348": {
-    "description": "P = C13 * error. Reglerkern: P=C13*error; I_acc+=error/C14 (C14 ist ein Divisor, kein direktes Ki); D=C15*(error-previous_error); controller=P+I_acc+D. Ausführung alle 500 ms (50 × 10-ms-Scheduler-Slots, 2 Hz), Ausgang Kompressorfrequenz-Sollwert in Hz. Untergrenze dynamisch ausgehend von C02/MAIN:1219; Obergrenze min(C03/MAIN:1220, dynamische Frequenzobergrenze). Re-Sync setzt den Integrator auf die aktuelle Frequenzreferenz, nicht 0. Bei negativem normiertem Fehler zusätzlich I_acc-=2 Hz je Tick und keine Erhöhung über laufende Frequenz; ca. 0…+0,5 K hält, darüber Hochregelung. H25/MAIN:1035: 0=T02, 1=Raumtemperatur, 2=Puffertank, 3=T01. Bei H25=1 wirkt Raumtemperatur vorgelagert auf den Wasser-Sollwert; der innere PID arbeitet weiter über T02.",
+    "description": "P = C13 * error. Reglerkern: P=C13*error; I_acc+=error/C14 (C14 ist ein Divisor, kein direktes Ki); D=C15*(error-previous_error); controller=P+I_acc+D. Ausführung alle 500 ms (50 × 10-ms-Scheduler-Slots, 2 Hz), Ausgang Kompressorfrequenz-Sollwert in Hz. Untergrenze dynamisch ausgehend von C02/MAIN:1219; Obergrenze min(C03/MAIN:1220, dynamische Frequenzobergrenze). Re-Sync setzt den Integrator auf die aktuelle Frequenzreferenz, nicht 0. Bei negativem normiertem Fehler zusätzlich I_acc-=2 Hz je Tick und keine Erhöhung über laufende Frequenz; ca. 0…+0,5 K hält, darüber Hochregelung. H25/MAIN:1035: 0=T02, 1=Raumtemperatur, 2=Puffertank, 3=T01. Bei H25=1 wirkt Raumtemperatur vorgelagert auf den Wasser-Sollwert; der innere PID arbeitet weiter über T02. Parameter und signed 8-Bit-Export anhand V3.5 bestätigt.",
     "source": "User correction 2026-06-19 + ASM; Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
   },
   "1349": {
-    "description": "I_acc += error / C14. Reglerkern: P=C13*error; I_acc+=error/C14 (C14 ist ein Divisor, kein direktes Ki); D=C15*(error-previous_error); controller=P+I_acc+D. Ausführung alle 500 ms (50 × 10-ms-Scheduler-Slots, 2 Hz), Ausgang Kompressorfrequenz-Sollwert in Hz. Untergrenze dynamisch ausgehend von C02/MAIN:1219; Obergrenze min(C03/MAIN:1220, dynamische Frequenzobergrenze). Re-Sync setzt den Integrator auf die aktuelle Frequenzreferenz, nicht 0. Bei negativem normiertem Fehler zusätzlich I_acc-=2 Hz je Tick und keine Erhöhung über laufende Frequenz; ca. 0…+0,5 K hält, darüber Hochregelung. H25/MAIN:1035: 0=T02, 1=Raumtemperatur, 2=Puffertank, 3=T01. Bei H25=1 wirkt Raumtemperatur vorgelagert auf den Wasser-Sollwert; der innere PID arbeitet weiter über T02.",
+    "description": "I_acc += error / C14. Reglerkern: P=C13*error; I_acc+=error/C14 (C14 ist ein Divisor, kein direktes Ki); D=C15*(error-previous_error); controller=P+I_acc+D. Ausführung alle 500 ms (50 × 10-ms-Scheduler-Slots, 2 Hz), Ausgang Kompressorfrequenz-Sollwert in Hz. Untergrenze dynamisch ausgehend von C02/MAIN:1219; Obergrenze min(C03/MAIN:1220, dynamische Frequenzobergrenze). Re-Sync setzt den Integrator auf die aktuelle Frequenzreferenz, nicht 0. Bei negativem normiertem Fehler zusätzlich I_acc-=2 Hz je Tick und keine Erhöhung über laufende Frequenz; ca. 0…+0,5 K hält, darüber Hochregelung. H25/MAIN:1035: 0=T02, 1=Raumtemperatur, 2=Puffertank, 3=T01. Bei H25=1 wirkt Raumtemperatur vorgelagert auf den Wasser-Sollwert; der innere PID arbeitet weiter über T02. Parameter und signed 8-Bit-Export anhand V3.5 bestätigt. Der Reglerkern enthält keine Absicherung für den Divisor 0.",
     "source": "User correction 2026-06-19 + ASM; Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
   },
   "1350": {
-    "description": "D = C15 * (error - previous_error). Reglerkern: P=C13*error; I_acc+=error/C14 (C14 ist ein Divisor, kein direktes Ki); D=C15*(error-previous_error); controller=P+I_acc+D. Ausführung alle 500 ms (50 × 10-ms-Scheduler-Slots, 2 Hz), Ausgang Kompressorfrequenz-Sollwert in Hz. Untergrenze dynamisch ausgehend von C02/MAIN:1219; Obergrenze min(C03/MAIN:1220, dynamische Frequenzobergrenze). Re-Sync setzt den Integrator auf die aktuelle Frequenzreferenz, nicht 0. Bei negativem normiertem Fehler zusätzlich I_acc-=2 Hz je Tick und keine Erhöhung über laufende Frequenz; ca. 0…+0,5 K hält, darüber Hochregelung. H25/MAIN:1035: 0=T02, 1=Raumtemperatur, 2=Puffertank, 3=T01. Bei H25=1 wirkt Raumtemperatur vorgelagert auf den Wasser-Sollwert; der innere PID arbeitet weiter über T02.",
+    "description": "D = C15 * (error - previous_error). Reglerkern: P=C13*error; I_acc+=error/C14 (C14 ist ein Divisor, kein direktes Ki); D=C15*(error-previous_error); controller=P+I_acc+D. Ausführung alle 500 ms (50 × 10-ms-Scheduler-Slots, 2 Hz), Ausgang Kompressorfrequenz-Sollwert in Hz. Untergrenze dynamisch ausgehend von C02/MAIN:1219; Obergrenze min(C03/MAIN:1220, dynamische Frequenzobergrenze). Re-Sync setzt den Integrator auf die aktuelle Frequenzreferenz, nicht 0. Bei negativem normiertem Fehler zusätzlich I_acc-=2 Hz je Tick und keine Erhöhung über laufende Frequenz; ca. 0…+0,5 K hält, darüber Hochregelung. H25/MAIN:1035: 0=T02, 1=Raumtemperatur, 2=Puffertank, 3=T01. Bei H25=1 wirkt Raumtemperatur vorgelagert auf den Wasser-Sollwert; der innere PID arbeitet weiter über T02. Parameter und signed 8-Bit-Export anhand V3.5 bestätigt.",
     "source": "User correction 2026-06-19 + ASM; Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
   },
   "1351": {
@@ -2292,17 +2292,17 @@
   },
   "1388": {
     "default": "2.0 K",
-    "description": "Taupunkt-Sicherheitsabstand für den Kühl-Sollwert; RAW / 10 = K.",
+    "description": "Bei DP1=2 wird der Kühlsollwert bei Bedarf auf Taupunkt plus DP2 angehoben. Die anschließende obere Kühlgrenze R09 hat Vorrang. DP6 zeigt den Taupunkt vor diesem Offset.",
     "knowledge": "Bei MAIN:1387=2 berechnet die Firmware aus Raumtemperatur und relativer Feuchte den Taupunkt. Der finale Kühl-Sollwert wird auf max(normaler Kühl-Sollwert, Taupunkt + MAIN:1388 / 10) begrenzt. Damit ist 1388 eine Kondensationsschutzfunktion für die Kühlung.",
     "notes": "Default RAW 20 = 2,0 K.",
-    "source": "Reverse Engineering GL9 Firmware V3.5"
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "1389": {
     "default": "4.0 K",
-    "description": "ΔT-Schaltschwelle zwischen der Raumtemperatur des Temperatur-/Feuchtesensors und dem lokalen T04; RAW / 10 = K.",
+    "description": "Bei DP1=2 im Kühlbetrieb wird der Stopp bei Raumtemperatur DP4 minus lokalem T04 ≥ DP3 gesetzt. Rücknahme bei ≤ DP3 minus 1 K. ERR04 Bit 5 zeigt den Differenzstopp.",
     "knowledge": "Bei MAIN:1387=2 wird der interne Status EIN, sobald T_Raum − T04 ≥ MAIN:1389 ist. Er wird bei T_Raum − T04 ≤ MAIN:1389 − 1,0 K zurückgesetzt. Beim Default gelten damit 4,0 K EIN und 3,0 K AUS. Der Status fließt in die Freigabe-/Sperrlogik ein. 1389 verwendet T04 direkt und nicht die über 1463 ausgewählte effektive Außentemperatur.",
     "notes": "Die Firmwarewirkung ist bestätigt. Kühl-Sperr-/Free-Cooling-Kriterium ist eine funktionale Interpretation; der offizielle PHNIX-Name ist offen.",
-    "source": "Reverse Engineering GL9 Firmware V3.5"
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "1402": {
     "default": "2 min",
@@ -2422,12 +2422,12 @@
     "source": "Reverse Engineering GL9 Firmware V3.4 + Live-Test"
   },
   "1464": {
-    "description": "Verwendet die effektive Außentemperatur: bei MAIN:1463=1 den externen AT solange gültig, sonst Fallback auf lokalen T04. Effektiver AT >= Grenzwert für 1465 × 120 Scheduler-Ticks aktiviert die Heiz-/Sommerabschaltung; effektiver AT <= Grenzwert - 3,0 K für dieselbe Zeit gibt sie wieder frei.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Verwendet die gültige effektive Außentemperatur (externer Sensor bei H101=1, sonst T04, vor der Aufbereitung für 2048). Ab R80 sperrt der normale Heizbedarf nach R81 Minuten. Die Freigabe erfolgt bei R80 minus 3 K oder kälter nach derselben Prüfzeit. Warmwasser bleibt möglich. Status: 2146 Bit 4.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "1465": {
-    "description": "Zeitparameter der Heiz-/Sommerabschaltung; Einheit sehr wahrscheinlich Minuten. Intern 1465 × 120 Scheduler-Ticks. Wert 0 setzt/deaktiviert den internen Abschaltzustand.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Qualifizierungszeit in Minuten für Abschaltung und Wiederfreigabe. 0 deaktiviert die Sommerabschaltung und setzt Sperre und Zähler zurück. Die interne Zeitbasis beträgt 1465 × 120 Scheduler-Ticks.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "1541": {
     "description": "Paketkennung: WF2403150123 (Wort 1-6), beobachtet in 90er-Paketblöcken. Optionaler Extra-Block; nicht auf jeder Anlage vollständig vorhanden.",
@@ -2554,13 +2554,13 @@
     "source": "Abgeschlossene GL9 Mainboard-V3.5-Firmwareanalyse; Status 0x0806C504–0x0806C558; Korrekturauswahl 0x08089E60–0x0808A046"
   },
   "2018": {
-    "description": "0 Aus 1 Ein Read-only Statusregister (>2000), nicht als WP-Schreibregister verwenden.",
-    "source": "bisheriges Mapping + ASM"
+    "description": "Lokale Bits zeigen digitalen Ausgangsstatus. Bits 1/2 übernehmen nur bei H30=3 zwei HYD61-Rückmeldungen. O27/O28 sind ungeordnete OEM-Kandidaten.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "2019": {
-    "description": "0=AUS, 1=EIN je Bit. Vollständige Lastausgangsliste vom User bestätigt. Register 2019 / 0x07E3. Read-only Statusregister (>2000), nicht als WP-Schreibregister verwenden.",
+    "description": "Kompressor und Lüfter melden Istbetrieb. Die lokalen Ausgangsbits zeigen den Software-Ausgangszustand (ODR). Bits 13–15 stammen aus Unit05 RX und können bei Kommunikationsausfall alte Zustände zeigen.",
     "knowledge": "Lastausgangs-Bitfeld. Bit 10 ist der Alarm-Ausgang/Sammelstörung und wird für den Störungsbutton ausgewertet.",
-    "source": "User bestätigte Lastausgang-Bitliste + ASM judge_comp_on/Statusanalyse"
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "202": {
     "description": "Zyklisch beobachteter interner Display/HMI-Kommunikationsblock; vermutlich Kennung/String/Logo-/Seitenpuffer, Bedeutung noch nicht sicher. Nicht als WP-Parameter verwenden.",
@@ -2621,9 +2621,9 @@
     "description": "Messwert des optionalen externen Außentemperaturfühlers auf Analogkanal 23, physisch Klemme 3/4. Die Skalierung gültiger Messwerte ist °C. Ein offener Eingang ergibt 409,1; dieser Fehlerwert ist keine Temperaturangabe."
   },
   "2034": {
-    "description": "Read-only Status-/Eingangsbitfeld. Bit 5 ist S06 Fernheizung/Kühlung / Remote Heat-Cool. Reverse-Engineering-Vermutung, noch nicht abschließend bestätigt: Bit 5 könnte DIN2 entsprechen; bei 1463=1 könnte ein gemeinsam mit dem externen AT-Eingang genutzter Hardwarepfad offenbar analog ausgewertet werden. Weder DIN2 noch eine physische Klemme sind bestätigt zugeordnet. DWIN-Seiten 237/238 zeigen SG-Kontaktstatus direkt aus 07F2H: Maske 0x1000 und 0x2000. 0/1 je Bit als LOW/HIGH bzw. AUS/EIN interpretieren; Polarität real prüfen.",
+    "description": "S01–S10 folgen der vorhandenen Kontaktanzeige, soweit in V3.5 belegt. S06 teilt lokal den ADC-Pfad mit dem externen Außentemperaturfühler H101; die DIN2-Klemme ist nicht bestätigt. Bits 10/11 spiegeln die internen Zonenflags invers, Bit 12/13 zeigen auch virtuelle SG-Zustände, Bit 14 ist ein HYD61-Eingangskandidat.",
     "knowledge": "Schalter- und Kontakt-Bitfeld. Enthält u. a. Wasserflussschalter, S06 Fernheizung/Kühlung / Remote Heat-Cool auf Bit 5 sowie SG Kontakt 1/2. Eine mögliche Zuordnung von Bit 5 zu DIN2 und zum externen AT-Hardwarepfad ist nur eine Reverse-Engineering-Vermutung. SG Kontakt 1 liegt auf Bit 12, SG Kontakt 2 auf Bit 13.",
-    "source": "DWIN 14.bin Seitenanalyse + Display/Statusanalyse + User-Hinweis"
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "2035": {
     "description": "tatsächlicher Testwert"
@@ -2712,7 +2712,7 @@
     "source": "FW3.3 Reverse Engineering"
   },
   "2058": {
-    "description": "tatsächlicher Testwert"
+    "description": "Modbus signed 16 Bit / 10. WarmLink TEMP liefert den Wert bereits in °C."
   },
   "2059": {
     "description": "Wärmeleistung / Unit Capacity. Vermutung aus Livewert: signed /10 kW; Beispiel raw 26 = 2,6 kW.",
@@ -2764,8 +2764,8 @@
     "cloud_alias_source": "Bestätigter GL9-Cloud→MAIN-Livevergleich 14.10.2026: T51 → MAIN:2067; #178, Nutzer-Livevergleich am 14.10.2026."
   },
   "2068": {
-    "description": "0; ASM: 0814H -> Anzeige System2 current",
-    "source": "ASM DEMONS.ASM"
+    "description": "Unskalierte Kopie von HYD61:2045 bei H30=3. Bei fehlendem Modul, anderer Konfiguration oder Kommunikationsausfall kann der Slot leer oder veraltet sein. Sensor, physikalische Einheit und Skalierung sind offen.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "2069": {
     "description": "tatsächlicher Testwert T15 Einheit bar.",
@@ -2780,10 +2780,10 @@
     "source": "ASM DEMONS.ASM"
   },
   "2071": {
-    "description": "Sollfrequenz des Verdichters. Wird im Smart-EEV-Kennfeld als Frequenzachse verwendet. Zustandswechsel mit Hysterese erfolgen ungefähr bei 46/44 Hz, 61/59 Hz und 76/74 Hz."
+    "description": "Finale Sollfrequenz, nachdem der Frequenzregler den PID-Kandidaten und weitere Grenzen/Haltezustände berücksichtigt hat."
   },
   "2072": {
-    "description": "Tatsächliche Verdichterfrequenz. Im E07-Mindestöffnungspfad erfolgt bei 61 Hz die Umschaltung: unter 61 Hz gilt globales E07, ab 61 Hz die temperatursegmentierten E07-1…5-Werte."
+    "description": "Istfrequenz aus der Inverter-Rückmeldung. Ein Wert ungleich 0 setzt MAIN2019 Bit 0."
   },
   "2073": {
     "description": "tatsächlicher Testwert"
@@ -2834,7 +2834,7 @@
     "source": "Node-RED Projektkontext + ASM DEMONS_V1.3.ASM, v21 zusammengeführt"
   },
   "2086": {
-    "description": "Bitfeld-Decoder: sichere Klartexte wo bekannt, sonst markierte Node-RED-Bitpositionen als Platzhalter bis vollständiger Function-Code vorliegt.",
+    "description": "Fehlertexte anhand der originalen DWIN Display-Icon-Library 108.ICO sowie der Display-Firmware rekonstruiert. Bits 10–15 wurden im V3.5-Zonendiagnose-Audit bestätigt.",
     "source": "Node-RED Projektkontext + ASM DEMONS_V1.3.ASM, v21 zusammengeführt"
   },
   "2087": {
@@ -2842,7 +2842,7 @@
     "source": "Node-RED Projektkontext + ASM DEMONS_V1.3.ASM, v21 zusammengeführt"
   },
   "2088": {
-    "description": "Bitfeld-Decoder. Bit 7 (0x0080) meldet bei 1463=1 einen fehlenden oder ungültigen externen Außentemperaturfühler. Beim Live-Test mit offenem Eingang: Mess-/Anzeigewert 2033=409,1 ohne bestätigte Einheit, Bit gesetzt; die WP lief normal mit T04-Fallback weiter.",
+    "description": "Fehlertexte anhand der originalen DWIN Display-Icon-Library 108.ICO sowie der Display-Firmware rekonstruiert. Bit 7 (0x0080) wird bei 1463=1 und fehlendem/ungültigem externem AT-Fühler gesetzt. Live-Test mit offenem Eingang: Mess-/Anzeigewert 2033=409,1 ohne bestätigte Einheit, Fehlerbit gesetzt; die WP läuft normal weiter und verwendet T04 per Fallback. Bit 5 (0x0020) zeigt den DP3-Differenzstopp, Bit 6 (0x0040) meldet den Taupunktsensorfehler.",
     "source": "Node-RED Projektkontext + ASM DEMONS_V1.3.ASM + Reverse Engineering GL9 Firmware V3.4 + Live-Test"
   },
   "2089": {
@@ -3041,16 +3041,16 @@
     "source": "FW3.3 Reverse Engineering"
   },
   "2178": {
-    "description": "Signed 16-Bit-Wert; RAW / 10 = °C.",
-    "source": "Registererkenntnisse Issue #116"
+    "description": "Signed 16 Bit / 10. Lokale ADC-Temperatur des Taupunktsensors. Bei DP1=0 werden die Diagnosewörter auf 0 gesetzt. ERR04 Bit 6 meldet den qualifizierten Sensorfehler.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "2179": {
-    "description": "RAW / 10 = % relative Feuchte; Beispiel: 550 = 55,0 % rF.",
-    "source": "Registererkenntnisse Issue #116"
+    "description": "Signed 16 Bit / 10. Lokaler ADC-Feuchtewert. Die Firmware kann Werte außerhalb 0–100 % rF exportieren. Cloud TEMP bezeichnet das Transportformat. Bei DP1=0 werden die Diagnosewörter auf 0 gesetzt. ERR04 Bit 6 meldet den qualifizierten Sensorfehler.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "2180": {
-    "description": "Signed 16-Bit-Wert; RAW / 10 = °C. Von der Firmware aus Temperatur und relativer Feuchte berechnet. Bei deaktiviertem Sensor-/Feature-Enable werden die zugehörigen Werte auf 0 gesetzt.",
-    "source": "Registererkenntnisse Issue #116"
+    "description": "Signed 16 Bit / 10. Taupunkt vor DP2. Die Firmware verwirft in der Berechnung die Nachkommastellen der Eingangsgrößen. Nichtpositive ganzzahlige Feuchte kann als Rohwert 0 erscheinen. Bei DP1=0 werden die Diagnosewörter auf 0 gesetzt. ERR04 Bit 6 meldet den qualifizierten Sensorfehler.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "2144": {
     "description": "Reserve / anderer Firmwarepfad / derzeit kein normaler aktiver Writer bestätigt. Keine aktive fachliche Semantik bestätigt.",
@@ -3162,8 +3162,8 @@
     "description": "[Engineering] Effektiv uint8: 0 = Gate nicht aktiv, != 0 = Gate aktiv. In V3.5 notwendiges Gate fuer den Warmlink-8055-Heizboost und alternativer Aktivierungsweg des 30-Minuten-Qualifier-Pfads. Das Register existiert bereits vor V3.5; nur diese zusaetzliche Verwendung ist fuer V3.5 bestaetigt. Offizieller PHNIX-Name offen. Livebeobachtung: MAIN:1430=0, unverändert; der zusätzliche Heizboost war damit in dieser Anlage gesperrt. Kein gewöhnlicher immer aktiver Boost."
   },
   "1492": {
-    "knowledge": "Engineering: gepacktes uint16, persistent im 32-Byte-Record 0x218, Default 0x0000. High Byte liegt bei 0x20016A34 +0x12, ist uint8 (0..255) und bildet factor = high / 10 sowie scaled_boost_raw = int16(8055) * high / 10; high=0 sperrt den 8055-Pfad. Low Byte liegt bei +0x14, ist uint8: 0 prueft PE12 | PE13 | PD14, jeder Wert 1..255 waehlt PC4. Physische PHNIX-/FoxAir-Klemmenbezeichnungen bleiben offen.",
-    "source": "Reverse Engineering V3.5"
+    "knowledge": "Zwei persistente Bytes, Werkseinstellung 0x0000. Der Desktop-Registerkatalog beschreibt die Ausgangsstatusauswahl H54 und die Raumtemperaturkompensation R85.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "1540": {
     "knowledge": "V3.5-Gate (effektiv uint8) fuer externe Warmlink-Remote-Korrekturen; persistent im 32-Byte-Record 0x218, ueberlebt normalen Power-Cycle, Factory-/Fallback-Default 0. Verbraucher pruefen 0/!=0; die UI bietet 0/1. Es gibt keinen bestaetigten Setter SG01=4 -> MAIN1540=1: AI Saving (SG01/MAIN1334=4; aelterer Komplex 8001/8004/8006, 0x20016A54, MAIN1691/1692) ist nicht MAIN1540. Die Frequenz wird nicht hart auf 30/36/42/48 Hz quantisiert: liegt der bisherige Befehl ausreichend ueber der Remote-/Adaptivreferenz, wird er um hoechstens 6 Hz abgesenkt, ohne die Referenz zu unterschreiten (47 Hz darf 47 Hz bleiben). Erst danach entsteht ein Bin-Index: f<30 => 0, sonst (f-30)/6. C02, C03 und dynamische Grenzen bleiben wirksam.",
@@ -3227,11 +3227,11 @@
     "source": "https://github.com/dosordie/FoxAir_private/blob/main/docs/reverse_engineering/firmware/V3.5/adaptive_inverter_control.md"
   },
   "1466": {
-    "description": "Aktiver Konfigurationswert, live RAW 300. Funktion, Einheit und zeitliche Bedeutung nicht bestätigt. Frühere Entprellzeit-/Qualifikationsannahme ist keine gesicherte Bezeichnung.",
-    "source": "Nutzer-Registeraudit 15.10.2026"
+    "description": "Wirksam bei H25=2 und eingestelltem Heizmodus 1 oder 3. Rohwert 0 wird als 30 °C behandelt. Die Zonenpumpen werden gesperrt, wenn der Puffer unter Z22 und unter der wirksamen Referenz minus R04 und Z19 liegt. Freigabe über Z22 plus 10 K oder ab Erreichen der Referenz. Die Verdichterfreigabe ist separat.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   },
   "1476": {
-    "description": "Aktiver Konfigurationswert, live RAW 5. Hinweise auf eine spezielle Regelungsfamilie; endgültige OEM-Funktion und Einheit offen. Keine gesicherte Sekunden-, Kelvin-, °C- oder Prozentangabe.",
-    "source": "Nutzer-Registeraudit 15.10.2026"
+    "description": "Wartezeit ab stabilem elektrischem WW-Dreiwegeventil-Ausgang für den SET-Pfad der lokalen Hauptpumpe. Eine bereits laufende Pumpe kann eingeschaltet bleiben. Die Verdichterstopps beim Wechsel zwischen Heizen und Warmwasser gelten unabhängig. Die Firmware behandelt Rohwert 0 als 5 s.",
+    "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
   }
 }

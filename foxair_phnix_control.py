@@ -178,7 +178,11 @@ from core.foxair_phnix_core import (
     numeric_value_by_type,
     format_value_by_type,
     format_bitfield_details,
+    format_register_value,
+    replace_word_byte,
     s16,
+    update_register_byte,
+    validate_byte_field,
     validate_register_write_value,
 )
 
@@ -1119,7 +1123,7 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
             raise ValueError(f"Partner-Byte von Register {reg} unbekannt; zuerst Timer lesen.")
         raw = self._local_baseline[reg]
         byte = self._timer_day_byte_from_controls(timer_no)
-        return ((raw & 0x00FF) | (byte << 8)) if self._uses_high_byte(timer_no) else ((raw & 0xFF00) | byte)
+        return replace_word_byte(raw, "high" if self._uses_high_byte(timer_no) else "low", byte)
 
     def _autoload_cloud(self):
         # Use the existing initial-read timer for either supported transport.
@@ -1549,6 +1553,7 @@ class RegisterQuickWriteDialog(QDialog):
         self.main_window = main_window
         self.reg_no = int(reg_no)
         self.slave_addr = int(slave_addr)
+        self.byte_fields = (self.main_window.regmap.get(self.reg_no).metadata or {}).get("byte_fields", {})
         self.value_map = self._value_map_for_register()
         self._programmatic = False
         self._last_raw: Optional[int] = None
@@ -1631,6 +1636,14 @@ class RegisterQuickWriteDialog(QDialog):
         form.addRow("aktueller Wert:", self.current_decoded_label)
         form.addRow("Cloud-Wert:", self.cloud_value_label)
 
+        if self.byte_fields:
+            self.byte_field_combo = QComboBox()
+            for position, field in self.byte_fields.items():
+                self.byte_field_combo.addItem(f"{field['code']} – {field['name']}", position)
+            self.byte_field_combo.currentIndexChanged.connect(self.write_value_edit.clear)
+            form.addRow("Bytefeld:", self.byte_field_combo)
+            self.write_value_edit.setPlaceholderText("Wert für das gewählte Feld")
+
         if self.value_map:
             self.value_combo = QComboBox()
             self.value_combo.addItem("Klartext auswählen ...", None)
@@ -1676,7 +1689,10 @@ class RegisterQuickWriteDialog(QDialog):
         connected = self.main_window.is_cloud_connected()
         cloud_only = self.main_window._is_cloud_only_register(self.reg_no)
         self.read_btn.setEnabled(not cloud_only)
-        self.write_btn.setEnabled(not cloud_only)
+        info = self.main_window.regmap.get(self.reg_no).metadata or {}
+        backends = info.get("write_backends")
+        self.write_btn.setEnabled(not cloud_only and info.get("write_allowed") is not False
+                                  and (not backends or self.main_window.current_backend_key() in backends))
         self.cloud_read_btn.setVisible(bool(connected and self.main_window.cloud_code_for_register(self.reg_no)))
         self.cloud_read_btn.setEnabled(getattr(self.main_window, "cloud_read_thread", None) is None)
         self.cloud_write_btn.setVisible(bool(
@@ -1786,17 +1802,17 @@ class RegisterQuickWriteDialog(QDialog):
                 return
             raw = int(value) & 0xFFFF
             info = self.main_window.regmap.get(self.reg_no)
-            decoded = format_value_by_type(raw, info.dtype if info else "RAW", info.value_map if info else None, info.bit_map if info else None)
+            decoded = format_register_value(raw, info)
         else:
             raw = int(reg.raw_value) & 0xFFFF
-            decoded = str(reg.display_value)
+            decoded = self.main_window._display_value_for_main_table(reg)
         self.current_raw_label.setText(f"{raw} / 0x{raw:04X} / signed={s16(raw)}")
         self.current_decoded_label.setText(decoded)
         if old_raw is not None and old_raw != raw:
             self._flash_value_labels()
         self._last_raw = raw
         self._select_combo_value(raw)
-        if not self.write_value_edit.text().strip() and not self.write_value_edit.hasFocus():
+        if not self.byte_fields and not self.write_value_edit.text().strip() and not self.write_value_edit.hasFocus():
             self.write_value_edit.setText(self.main_window._display_write_input_for_register(self.reg_no, raw))
 
     def update_from_live_register(self, reg):
@@ -1818,6 +1834,22 @@ class RegisterQuickWriteDialog(QDialog):
         if self.main_window._is_cloud_only_register(self.reg_no):
             return
         try:
+            if self.byte_fields:
+                position = self.byte_field_combo.currentData()
+                field = self.byte_fields[position]
+                text = self.write_value_edit.text()
+                if field["type"] == "DIGI5":
+                    scaled = self.main_window._parse_decimal_text(text) * 10
+                    if not scaled.is_finite() or not 0 <= scaled <= field["write_max"]:
+                        raise ValueError("Der Faktor liegt außerhalb von 0 bis 10.")
+                    if scaled != scaled.to_integral_value():
+                        raise ValueError("Der Faktor muss in Schritten von 0,1 angegeben werden.")
+                    byte = int(scaled)
+                else:
+                    byte = self.main_window._parse_int_text(text)
+                self.main_window.write_packed_register_field(
+                    self.reg_no, position, byte, self._parse_bus(), self._report_packed_write)
+                return
             value = self.main_window.parse_register_write_value(self.reg_no, self.write_value_edit.text()) & 0xFFFF
             self.status_label.setText("Schreibe Register ...")
             self.main_window.send_register_write(self.reg_no, value, slave_addr=self._parse_bus(), label=f"Popup Register {self.reg_no}")
@@ -1825,6 +1857,10 @@ class RegisterQuickWriteDialog(QDialog):
             QMessageBox.warning(self, "Ungültiger Schreibwert", str(exc))
         except Exception as exc:
             QMessageBox.warning(self, "Ungültiger Schreibwert", str(exc))
+
+    def _report_packed_write(self, message):
+        if self.isVisible():
+            self.status_label.setText(message)
 
     def show_write_ack(self, wire_addr: int, value: int):
         self.status_label.setText(
@@ -5375,6 +5411,8 @@ class MainWindow(QMainWindow):
                         and extra.get("description") == retired_status_descriptions[skey]
                         and field in ("description", "source")):
                     continue
+                if (base.get("audit_description") or "#212/#214" in base.get("source", "")) and field in ("description", "default", "source"):
+                    continue
                 if field in extra and str(extra.get(field, "")).strip():
                     base[field] = extra[field]
             if isinstance(extra.get("default_by_device"), dict):
@@ -6185,17 +6223,32 @@ class MainWindow(QMainWindow):
             return ascii_text or "Reserve"
         info = self._register_info_for_value(reg)
         unit = self._unit_for_register(int(reg.reg))
-        dtype = info.dtype if info else getattr(reg, "dtype", "RAW")
-        value_map = info.value_map if info else None
-        bit_map = info.bit_map if info else None
-        return format_value_by_type(
-            int(reg.raw_value),
-            dtype,
-            value_map,
-            bit_map,
-            unit=unit or None,
-            compact=bool(getattr(info, "bitfield_compact", False)),
-        )
+        rules = (info.metadata or {}).get("availability", {})
+        dependencies = set().union(*(rules.get(key, {}) for key in (
+            "requires", "fault_bits", "engineering_baseline_min")))
+        context = {}
+        for address in map(int, dependencies):
+            other = self.latest_regs.get(address)
+            if (other is not None and other.local_raw_value is not None and other.slave_addr == reg.slave_addr
+                    and abs(other.timestamp - reg.timestamp) <= 120):
+                context[address] = other.local_raw_value
+        return format_register_value(reg.raw_value, info, context, unit=unit)
+
+    def _refresh_audited_diagnostics(self, registers):
+        received = {str(reg.reg) for reg in registers}
+        if not received.intersection({"1036", "1069", "1387", "2086", "2088", "2179"}):
+            return
+        for address in (2068, 2160, 2161, 2162, 2178, 2179, 2180):
+            reg = self.latest_regs.get(address)
+            row = self.table_rows.get(address)
+            if reg is None or reg.local_raw_value is None or row is None:
+                continue
+            item = self.register_table.item(row, 7)
+            if item is not None:
+                value = self._display_value_for_main_table(reg)
+                item.setText(value)
+                definition = self.register_defs.get(str(address), {})
+                item.setToolTip(f"{value}\n{definition.get('description', '')}")
 
     def _display_value_with_register_unit(self, reg_no: int, display_value: str) -> str:
         unit = self._unit_for_register(int(reg_no))
@@ -6621,7 +6674,11 @@ class MainWindow(QMainWindow):
                 raise
         else:
             dec = self._parse_decimal_text(text)
-            raw_value = int((dec * scale).to_integral_value(rounding=ROUND_HALF_UP))
+            scaled = dec * scale
+            rounded = scaled.to_integral_value(rounding=ROUND_HALF_UP)
+            if (info.metadata or {}).get("write_max") is not None and (not scaled.is_finite() or scaled != rounded):
+                raise ValueError("Wert liegt zwischen zwei unterstützten Schritten.")
+            raw_value = int(rounded)
         return validate_register_write_value(raw_value, info)
 
     def _display_write_input_for_register(self, reg_no: int, raw_value: int) -> str:
@@ -7651,6 +7708,9 @@ class MainWindow(QMainWindow):
                         f"{reg.raw_value} ({reg.display_value})"
                     )
 
+        if frame.crc_ok:
+            self._refresh_audited_diagnostics(frame.registers)
+
         # Display-HMI: 1012 (Sollmodus) und 2012 (Ist-/Betriebsstatus) verwenden
         # unterschiedliche Codetabellen. Ein früherer Diagnose-Fallback 1012 -> 2012
         # hat dadurch falsche Werte erzeugt und wird bewusst nicht mehr angewendet.
@@ -8153,8 +8213,14 @@ class MainWindow(QMainWindow):
         return self._control_capability(registers)
 
     def control_can_write(self, *registers):
-        if any(register in (2019, 2034) for register in registers):
-            return ControlCapability(False, "Kontakt-/Lastausgangsstatus ist read-only.")
+        for register in registers:
+            definition = self.regmap.get(register).metadata or {}
+            if definition.get("write_allowed") is False:
+                return ControlCapability(False, f"Register {register} ist nur lesbar.")
+            if definition.get("byte_fields"):
+                return ControlCapability(False, f"Register {register}: Bytefeld im Registerdialog auswählen.")
+            if definition.get("write_backends") and self.control_transport() not in definition["write_backends"]:
+                return ControlCapability(False, f"Register {register} ist nur über Standard-Modbus schreibbar.")
         if 2133 in registers:
             return ControlCapability(False, "SG Status ist read-only.")
         if 8801 in registers and self.control_transport() != "standard_modbus":
@@ -8256,6 +8322,17 @@ class MainWindow(QMainWindow):
         cached_rows = {r.get("code"): dict(r) for r in self.cloud_last_rows}
         cached_rows.update({r.get("code"): dict(r) for r in rows if isinstance(r, dict)})
         self.cloud_last_rows = list(cached_rows.values())
+        diagnostic_context = {}
+        diagnostic_codes = {"H30": 1036, "Z01": 1069, "DP1": 1387, "Fault6": 2086, "Fault8": 2088, "DP5": 2179}
+        for row in rows:
+            if (not isinstance(row, dict) or not row.get("supported")
+                    or any(row.get(flag) for flag in ("stale", "cached", "currentEmpty"))):
+                continue
+            code = row.get("code", "")
+            if addr := diagnostic_codes.get(code):
+                value = translate_cloud_value(code, row.get("value"), cloud_hint=cloud_hint(code), live_metadata=row).raw
+                if isinstance(value, (int, float)):
+                    diagnostic_context[addr] = value
         show_cloud_only = True
         changed_regs: list[int] = []
         value_changed_regs: list[int] = []
@@ -8269,11 +8346,17 @@ class MainWindow(QMainWindow):
         self._suppress_name_resize = True
         try:
             for row in rows:
-                if not isinstance(row, dict) or not row.get("supported"):
+                if not isinstance(row, dict):
                     continue
                 code = str(row.get("code", "")).strip()
                 if not code or code in seen_cloud_codes:
                     continue
+                supported = bool(row.get("supported"))
+                if not supported:
+                    previous_address = cloud_modbus_register(code)
+                    if (previous_address not in self.cloud_overlay_by_reg
+                            or not self.register_defs.get(str(previous_address), {}).get("availability")):
+                        continue
                 seen_cloud_codes.add(code)
                 hint = cloud_hint(code)
                 reg_no, local_code, validation_error = self._validated_cloud_modbus_register(code, hint)
@@ -8297,8 +8380,10 @@ class MainWindow(QMainWindow):
                     continue
                 seen_registers.add(reg_no)
                 has_local_register = self._has_local_register_entry(reg_no)
-                value = row.get("value", "")
-                translated = translate_cloud_value(code, value, self.register_defs.get(str(reg_no), {}), hint, row)
+                value = row.get("value", "") if supported else None
+                translated = translate_cloud_value(
+                    code, value, self.register_defs.get(str(reg_no), {}), hint, row, context=diagnostic_context,
+                )
                 info = {
                     "code": code,
                     "value": translated.display,
@@ -8326,10 +8411,10 @@ class MainWindow(QMainWindow):
                     value_changed_regs.append(reg_no)
                 self.cloud_overlay_by_reg[reg_no] = info
                 changed_regs.append(reg_no)
-                if reg_no == 2034 and not self._has_local_register_entry(reg_no):
+                if reg_no == 2034 and isinstance(translated.raw, int) and not has_local_register:
                     if self.contact_dialog is not None and self.contact_dialog.isVisible() and self.control_transport() != "cloud":
                         self.contact_dialog.set_value(int(translated.raw))
-                if reg_no == 2019 and not self._has_local_register_entry(reg_no):
+                if reg_no == 2019 and isinstance(translated.raw, int) and not has_local_register:
                     if self.load_output_dialog is not None and self.load_output_dialog.isVisible() and self.control_transport() != "cloud":
                         self.load_output_dialog.set_value(int(translated.raw), "Cloud-Fallback")
                 if show_cloud_only and not has_local_register and (old_info.get("value") != info["value"] or reg_no not in self.table_rows):
@@ -8394,6 +8479,12 @@ class MainWindow(QMainWindow):
         for reg_no, info in self.cloud_overlay_by_reg.items():
             info["stale"] = True
             info["metadata"] = {**info.get("metadata", {}), "stale": True, "cached": True}
+            if self.register_defs.get(str(reg_no), {}).get("availability"):
+                info["engineering_value"] = None
+                info["value"] = "Nicht verfügbar (veraltet)"
+                if self._is_cloud_only_register(reg_no):
+                    self.latest_regs[reg_no].display_value = info["value"]
+                    self.latest_regs[reg_no].cloud_value = None
             if self._is_cloud_only_register(reg_no):
                 self.register_change_highlights.discard(reg_no)
                 self.register_flash_tokens.pop(reg_no, None)
@@ -8470,6 +8561,8 @@ class MainWindow(QMainWindow):
         if self._is_cloud_only_register(reg_no):
             item = self.register_table.item(row, 7)
             if item is not None:
+                if self.register_defs.get(str(reg_no), {}).get("availability"):
+                    item.setText(str(cloud_info.get("value", "Nicht verfügbar")))
                 item.setToolTip(str(cloud_info.get("value", "")) + (
                     "\nZuletzt bekannter Cloudwert – keine aktuelle Messung." if cloud_info.get("stale") else ""))
         if self._is_cloud_only_register(reg_no):
@@ -9346,6 +9439,8 @@ class MainWindow(QMainWindow):
                 self.pending_read_requests.remove(req)
             except ValueError:
                 continue
+            if packed_write := req.get("packed_write"):
+                packed_write[-1]("Keine frische Antwort. Schreibauftrag abgebrochen.")
             scheduler = getattr(self, "warmlink_read_scheduler", None)
             if req.get("scheduler") and scheduler:
                 scheduler.complete(req, timeout=True)
@@ -9446,6 +9541,8 @@ class MainWindow(QMainWindow):
             quantity = int(req["quantity"])
             if len(frame.payload) != quantity * 2:
                 continue
+            if req.get("packed_write") and not req.get("packed_sent"):
+                continue
             start_addr = int(req["addr"])
             frame.typ = start_addr
             frame.length_field = quantity
@@ -9506,6 +9603,22 @@ class MainWindow(QMainWindow):
                 controller.local_response(req, frame.registers, time.monotonic())
             self._check_endblock_signature(frame, start_addr)
             self.pending_read_requests.remove(req)
+            if packed_write := req.get("packed_write"):
+                position, byte, expected_context, report = packed_write
+                requested_slave = req["requested_slave_addr"]
+                if (expected_context != self.control_context()
+                        or self._wire_slave_addr(requested_slave) != frame.slave_addr
+                        or self._is_firmware_capture_mode()):
+                    report("Verbindung oder Teilnehmer geändert. Schreiben abgebrochen.")
+                else:
+                    raw = frame.registers[0].raw_value
+                    value = update_register_byte(self.regmap.get(start_addr), raw, position, byte)
+                    if value == raw:
+                        report("Bytefeld bereits auf dem gewünschten Wert.")
+                    else:
+                        self._send_validated_register_write(start_addr, value, requested_slave,
+                                                            f"Popup Register {start_addr}", 0, packed=True)
+                        report("Schreibauftrag gesendet.")
             if req.get("scheduler"):
                 self.warmlink_read_scheduler.complete(req)
                 self._warmlink_recovery_attempts = 0
@@ -9639,12 +9752,24 @@ class MainWindow(QMainWindow):
 
     @Slot(int, int, int)
     def _on_warmlink_read_sent(self, addr, quantity, slave):
+        for request in self.pending_read_requests:
+            if (request.get("packed_write")
+                    and (request["wire_addr"], request["quantity"], request["slave_addr"]) == (addr, quantity, slave)):
+                request["packed_sent"] = True
+                request["time"] = time.time()
+                return
         scheduler = getattr(self, "warmlink_read_scheduler", None)
         if scheduler:
             scheduler.sent(addr, quantity, slave)
 
     @Slot(int, int, int, str)
     def _on_warmlink_read_failed(self, addr, quantity, slave, error):
+        for request in self.pending_read_requests:
+            if (request.get("packed_write")
+                    and (request["wire_addr"], request["quantity"], request["slave_addr"]) == (addr, quantity, slave)):
+                self.pending_read_requests.remove(request)
+                request["packed_write"][-1]("Lesen fehlgeschlagen. Schreibauftrag abgebrochen.")
+                return
         scheduler = getattr(self, "warmlink_read_scheduler", None)
         if scheduler and scheduler.active and scheduler.key(scheduler.active) == (slave, addr, quantity):
             self._warmlink_queue_log("WARMLINK READ send failed: " + error)
@@ -9676,6 +9801,10 @@ class MainWindow(QMainWindow):
             self._start_display_reboot_snapshot(source_label=(label or f"Read {addr}/{quantity}"), force=False)
             return
         frame, wire_addr, wire_slave, note = self._build_read_frame_for_backend(addr, quantity, slave_addr)
+        if any(req.get("packed_write") and req["slave_addr"] == wire_slave and req["quantity"] == quantity
+               for req in self.pending_read_requests):
+            self._log("Leseanfrage zurückgestellt, solange das Bytefeld-Register gelesen wird.")
+            return None
         note_text = f", {note}" if note else ""
         if self.current_backend_key() == "display_modbus" and int(slave_addr) != int(wire_slave):
             note_text += f", Display-Unit aus Einstellungen verwendet: Eingabe 0x{int(slave_addr):02X} -> TX 0x{wire_slave:02X}"
@@ -10870,6 +10999,8 @@ class MainWindow(QMainWindow):
             qty = int(getattr(frame, "length_field", 1) or 1)
             if qty != int(req.get("quantity", 1)):
                 continue
+            if req.get("packed") and (frame.func != 6 or get_write_value(frame.payload) != req["value"]):
+                continue
             try:
                 self.pending_write_requests.remove(req)
             except ValueError:
@@ -11765,6 +11896,31 @@ class MainWindow(QMainWindow):
         self._log("DISPLAY Bedienwert fix9 FEHLGESCHLAGEN: kein sicherer Master-Read/keine Zielwert-Übernahme gesehen.")
         self._display_user_value_complete_current(False)
 
+    def write_packed_register_field(self, addr, position, byte, slave_addr, report):
+        info = self.regmap.get(addr)
+        validate_byte_field(info, position, byte)
+        context = self.control_context()
+        if self._is_firmware_capture_mode():
+            raise ValueError("Firmware-Capture aktiv. Schreiben ist gesperrt.")
+        if context.transport not in (info.metadata or {}).get("write_backends", ()) or not context.local_worker:
+            raise ValueError("Bytefeld nur über verbundenes Standard-Modbus schreibbar.")
+        wire_slave = self._wire_slave_addr(slave_addr)
+        if not 1 <= wire_slave <= 247:
+            raise ValueError("Für Bytefelder muss ein einzelner Modbus-Teilnehmer ausgewählt sein.")
+        if any(req["slave_addr"] == wire_slave and req["quantity"] == 1 for req in self.pending_read_requests):
+            raise ValueError("Lesen für diesen Teilnehmer läuft bereits. Bitte erneut versuchen.")
+        for req in list(self.pending_write_requests):
+            if req.get("packed") and req["slave_addr"] == wire_slave and req["addr"] == addr:
+                if time.time() - req["time"] < 15:
+                    raise ValueError("Für dieses Register läuft bereits ein Schreibauftrag.")
+                self.pending_write_requests.remove(req)
+        request = self.send_read_request(addr, 1, slave_addr, label=f"Bytefeld Register {addr}")
+        if request is None:
+            raise ValueError("Aktueller Registerwert konnte nicht angefordert werden.")
+        request["requested_slave_addr"] = slave_addr
+        request["packed_write"] = position, byte, context, report
+        report("Lese aktuelles Registerwort …")
+
     def send_register_write(self, addr: int, value: int, slave_addr: int = DEFAULT_BUS_ADDR, label: str = "", delay_ms: int = 0):
         if self.current_backend_key() == "display_modbus" and getattr(self, "display_fake_reboot_state", {}).get("active"):
             self._log("WRITE nicht gesendet: Display-Synchronisation läuft.")
@@ -11776,7 +11932,14 @@ class MainWindow(QMainWindow):
         # Aufrufer wie Restore und das manuelle Popup liefern bewusst RAW-Werte
         # und umgehen deshalb teilweise parse_register_write_value().
         addr = int(addr)
-        value = validate_register_write_value(int(value), self.regmap.get(addr)) & 0xFFFF
+        info = self.regmap.get(addr)
+        backends = (info.metadata or {}).get("write_backends")
+        if backends and self.current_backend_key() not in backends:
+            raise ValueError(f"Register {addr} ist nur über Standard-Modbus schreibbar.")
+        value = validate_register_write_value(int(value), info) & 0xFFFF
+        return self._send_validated_register_write(addr, value, slave_addr, label, delay_ms)
+
+    def _send_validated_register_write(self, addr, value, slave_addr, label, delay_ms, *, packed=False):
         # fix9: Im Display-Backend werden bekannte Parameterpaket-Nutzwerte wie echte
         # Display-Bedienung geschrieben: Reg 1012 -> 23F4, ACK-gesteuert, ohne Extra-Dialog.
         if self._queue_display_param_user_write_from_normal(addr, value, slave_addr, label=label, delay_ms=delay_ms):
@@ -11806,6 +11969,7 @@ class MainWindow(QMainWindow):
                 "value": int(value) & 0xFFFF,
                 "label": str(label),
                 "time": time.time(),
+                "packed": packed,
             })
             if len(self.pending_write_requests) > 100:
                 del self.pending_write_requests[:len(self.pending_write_requests) - 100]

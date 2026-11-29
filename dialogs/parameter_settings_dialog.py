@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from core.foxair_phnix_core import DEFAULT_BUS_ADDR, format_value_by_type, s16
+from core.foxair_phnix_core import DEFAULT_BUS_ADDR, format_register_value, s16
 from core.settings_manager import engineering_parameter_is_visible
 from cloud.snapshot_request import CloudSnapshotRequest
 from cloud.cloud_write_helpers import cloud_code_for_register
@@ -246,6 +246,11 @@ class ParameterSettingsDialog(QDialog):
                 continue
             block, code, clean_name = register_meta_parts(data)
             app_label = str(data.get("app_label", ""))
+            if fields := data.get("byte_fields"):
+                field_codes = [field["code"] for field in fields.values()]
+                code = " / ".join(field_codes)
+                if not block:
+                    block = field_codes[0].rstrip("0123456789")
             if not code and block == "T":
                 code = str(reg_no)
             if not code:
@@ -499,7 +504,7 @@ class ParameterSettingsDialog(QDialog):
                 # Wichtig: auch geladene/Cache-Werte mit Einheit und Skalierung anzeigen
                 # (z. B. A40 raw=5 -> 0.5 m³/h statt nur 5).
                 info = self.main_window.regmap.get(reg_no)
-                decoded = format_value_by_type(raw, info.dtype if info else item.get("dtype", "RAW"), info.value_map if info else None, info.bit_map if info else None)
+                decoded = format_register_value(raw, info)
         if raw is None:
             return sources.cloud_display or "--", "--"
         return decoded, str(raw)

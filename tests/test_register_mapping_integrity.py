@@ -121,8 +121,8 @@ def test_fw34_external_outdoor_sensor_metadata_and_fallback():
     assert "fällt die Regelung auf T04 zurück" in selector["description"]
     assert main["2033"]["name"] == "optionaler zweiter Außentemperaturfühler"
     assert main["2034"]["bit_map"]["5"] == "S06 Fernheizung/Kühlung / Remote Heat-Cool"
-    assert "noch nicht abschließend bestätigt" in main["2034"]["description"]
-    assert "könnte DIN2 entsprechen" in main["2034"]["description"]
+    assert "teilt lokal den ADC-Pfad" in main["2034"]["description"]
+    assert "DIN2-Klemme ist nicht bestätigt" in main["2034"]["description"]
     assert "2033=409,1 ohne bestätigte Einheit" in main["2088"]["description"]
     assert main["2048"]["name"] == "Verwendete Außentemperatur / Outdoor temperature in use"
     assert "including fallback" in main["2048"]["description_en"]
@@ -160,15 +160,15 @@ def test_reverse_engineered_temperature_sources_and_diagnostics():
 def test_confirmed_humidity_and_defrost_parameter_metadata():
     main, _display = _load_static_maps()
 
-    assert main["1388"]["name"] == "Kühl-Mindesttemperatur über Taupunkt"
+    assert main["1388"]["name"] == "Taupunktabstand für den Kühlwassersollwert"
     assert main["1388"]["type"] == "TEMP1"
     assert main["1388"]["unit"] == "K"
     assert main["1388"]["default"] == "2.0 K"
 
-    assert main["1389"]["name"] == "Raum-/T04-ΔT-Schaltschwelle"
+    assert main["1389"]["name"] == "Raum-/Außentemperaturdifferenz für Kühlstopp"
     assert main["1389"]["type"] == "TEMP1"
     assert main["1389"]["temperature_source"] == "local_t04"
-    assert "1,0-K-Hysterese" in main["1389"]["description"]
+    assert "minus 1 K" in main["1389"]["description"]
 
     assert main["1402"]["block"] == "D"
     assert main["1402"]["code"] == "D100"
@@ -298,9 +298,9 @@ def test_every_normal_register_write_uses_central_validation():
     direct_write = after_send_write.split("    def send_write_frame(", 1)[1].split("\n    def ", 1)[0]
     timer_write = source.split("    def send_timer_values(", 1)[1].split("\n    def ", 1)[0]
 
-    validation = "validate_register_write_value(int(value), self.regmap.get(addr))"
+    validation = "validate_register_write_value(int(value), info)"
     assert validation in send_write
-    assert send_write.index(validation) < send_write.index("_queue_display_param_user_write_from_normal")
+    assert send_write.index(validation) < send_write.index("_send_validated_register_write")
     assert "self.send_register_write(addr, value" in direct_write
     assert ".enqueue_write(" not in direct_write
     assert "validate_register_write_value(int(value), self.regmap.get(int(addr)))" in timer_write

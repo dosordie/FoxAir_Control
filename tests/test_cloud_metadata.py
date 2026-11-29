@@ -57,7 +57,7 @@ def test_unit_audit_is_clean_and_detects_conflicts_with_evidence():
                                 "candidate": {"confidence": "candidate", "unit": "W"}})
     assert report["checked"] == 2
     assert report["conflicts"] == [{"code": "F23", "register": 1089, "hint_unit": "°C", "local_unit": "rpm"}]
-    assert report["missing_local_unit"] == ["T09"]
+    assert not report["missing_local_unit"]
 
 
 def test_all_confirmed_local_units_override_injected_contradictory_hint():

@@ -16,6 +16,10 @@ from cloud.operating_timer import M_CODE_REGISTERS
 # never turn an unknown/candidate cloud code into a mapping.
 CONFIRMED_REGISTER_ALIASES: dict[str, int] = {
     "2014": 2014,
+    "Zone 1 Room Temp": 2160,
+    "Zone 2 Mixing Temp": 2161,
+    "Zone 2 Room Temp": 2162,
+    "Zone 2 Mixing Valve": 2163,
     "2146": 2146,
     "Power": 1011,
     "Mode": 1012,
@@ -141,3 +145,17 @@ def resolve_cloud_projection_register(
         return None
     definitions = register_defs if register_defs is not None else current_register_definitions()
     return reg if str(reg) in definitions else None
+
+
+def resolve_cloud_field(code: str, hint: Mapping[str, Any], definitions=None) -> Mapping[str, Any]:
+    """Resolve one Cloud scalar inside a MAIN word without projecting a whole word."""
+    definitions = current_register_definitions() if definitions is None else definitions
+    definition = definitions.get(str(hint.get("field_register")), {})
+    if position := hint.get("byte_field"):
+        field = definition.get("byte_fields", {}).get(position, {})
+        return field if field.get("code") == code else {}
+    if (bit := hint.get("bit")) is not None:
+        name = definition.get("bit_map", {}).get(str(bit))
+        if name:
+            return {"name": name, "type": "DIGI1"}
+    return {}
