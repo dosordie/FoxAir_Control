@@ -1,5 +1,6 @@
 import pytest
 
+from cloud.register_resolver import resolve_cloud_field
 from cloud.warmlink_644_catalog import (
     WARMLINK_644_APP_FAULTS,
     WARMLINK_644_APP_PARAMETERS,
@@ -15,6 +16,7 @@ from cloud.warmlink_codes import (
     WARMLINK_644_DISCOVERY_CODES,
     WARMLINK_CLOUD_CODE_HINTS,
     WARMLINK_PRODUCT_IDS,
+    cloud_modbus_register,
     merged_cloud_metadata,
 )
 from workers.warmlink_cloud_worker import (
@@ -48,7 +50,7 @@ def test_app_evidence_does_not_override_confirmed_metadata_or_grant_writes():
     assert merged["modbus_register"] == 1037
     assert merged["write_allowed"] is True  # pre-existing, confirmed grant
 
-    candidate = merged_cloud_metadata("O12")
+    candidate = merged_cloud_metadata("T54")
     assert candidate["app_known"] is True
     assert candidate["cloud_hint_known"] is False
     assert candidate["cloud_supported"] is None
@@ -78,14 +80,17 @@ def test_all_fault_words_have_practically_confirmed_modbus_order():
         assert hint["write_allowed"] is False
 
 
-def test_o11_remains_app_only_and_points_to_grouped_alarm_word():
+def test_o11_is_a_read_only_field_of_the_grouped_alarm_word():
     merged = merged_cloud_metadata("O11")
     assert merged["app_known"] is True
-    assert merged["cloud_hint_known"] is False
+    assert merged["confidence"] == "confirmed-field"
     assert merged["cloud_supported"] is None
     assert merged["modbus_mapped"] is False
     assert merged["write_confirmed"] is False
-    assert "O01~023 bit 10" in merged["note"]
+    assert (merged["field_register"], merged["bit"]) == (2019, 10)
+    assert "Alarm-Ausgang" in resolve_cloud_field("O11", merged)["name"]
+    assert cloud_modbus_register("O11") is None
+    assert cloud_modbus_register("O01~023") == 2019
 
 
 def test_empty_discovery_keeps_known_device_code():
