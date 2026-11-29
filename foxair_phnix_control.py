@@ -1553,7 +1553,8 @@ class RegisterQuickWriteDialog(QDialog):
         self.main_window = main_window
         self.reg_no = int(reg_no)
         self.slave_addr = int(slave_addr)
-        self.byte_fields = (self.main_window.regmap.get(self.reg_no).metadata or {}).get("byte_fields", {})
+        info = self.main_window.regmap.get(self.reg_no)
+        self.byte_fields = (getattr(info, "metadata", None) or {}).get("byte_fields", {})
         self.value_map = self._value_map_for_register()
         self._programmatic = False
         self._last_raw: Optional[int] = None
@@ -1689,7 +1690,7 @@ class RegisterQuickWriteDialog(QDialog):
         connected = self.main_window.is_cloud_connected()
         cloud_only = self.main_window._is_cloud_only_register(self.reg_no)
         self.read_btn.setEnabled(not cloud_only)
-        info = self.main_window.regmap.get(self.reg_no).metadata or {}
+        info = getattr(self.main_window.regmap.get(self.reg_no), "metadata", None) or {}
         backends = info.get("write_backends")
         self.write_btn.setEnabled(not cloud_only and info.get("write_allowed") is not False
                                   and (not backends or self.main_window.current_backend_key() in backends))

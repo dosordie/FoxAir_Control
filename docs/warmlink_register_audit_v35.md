@@ -68,4 +68,5 @@ Abtauende“. [#213](https://github.com/dosordie/FoxAir_Control/issues/213)
 | Registerdefinitionen und Hilfetexte | `data/foxair_phnix_registers.json`, `data/foxair_phnix_knowledge.json` |
 | Lokale Anzeige, Schreibpfad und CSV | `core/foxair_phnix_core.py`, `foxair_phnix_control.py`, `dialogs/parameter_settings_dialog.py`, `core/csv_register_logger.py`, `core/csv_logger_controller.py` |
 | WarmLink-Mapping und Desktop-Cloud-Anzeige | `cloud/register_resolver.py`, `cloud/warmlink_codes.py`, `cloud/metadata.py`, `cloud/mapping_audit.py`, `cloud/warmlink_value_translator.py`, `dialogs/cloud_dialog.py`, `dialogs/cloud_table_helpers.py` |
+| SG-Cloud-Snapshot | `dialogs/sg_ready_editor_dialog.py` behält die Vollständigkeitsanzeige, wenn Live-Statusmeldungen eintreffen |
 | Verifikation | `tests/test_warmlink_v35_register_audit.py` und vorhandene Register-, Cloud- und Transporttests |
