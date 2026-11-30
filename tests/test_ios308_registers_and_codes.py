@@ -150,8 +150,8 @@ def test_additive_coverage_keeps_work_baseline_and_exact_literal_codes():
     assert set(baseline["discovery_codes"]) <= set(WARMLINK_644_DISCOVERY_CODES)
     assert set(WARMLINK_IOS308_CODES) <= set(ALL_WARMLINK_CLOUD_CODES)
     assert set(WARMLINK_IOS308_CODES) <= set(WARMLINK_644_DISCOVERY_CODES)
-    assert len(ALL_WARMLINK_CLOUD_CODES) == len(set(ALL_WARMLINK_CLOUD_CODES)) == 510
-    assert len(WARMLINK_644_DISCOVERY_CODES) == len(set(WARMLINK_644_DISCOVERY_CODES)) == 561
+    assert len(ALL_WARMLINK_CLOUD_CODES) == len(set(ALL_WARMLINK_CLOUD_CODES)) == 512
+    assert len(WARMLINK_644_DISCOVERY_CODES) == len(set(WARMLINK_644_DISCOVERY_CODES)) == 563
     assert "S01~S11" in WARMLINK_IOS308_CODES and "O25~O27" in WARMLINK_IOS308_CODES
 
 
@@ -283,3 +283,43 @@ def test_service_metadata_only_applies_to_its_explicit_slave_namespace():
     from cloud.warmlink_codes import warmlink_service_metadata
     assert warmlink_service_metadata(0x63, 8004)["main_mirror"] == 2154
     assert warmlink_service_metadata(0x01, 8004) is None
+
+
+@pytest.mark.parametrize(("main", "service", "label", "german"), [
+    ("2157", 8007, "PV_Power", "PV-Leistung"),
+    ("2158", 8008, "NaturalGasPrice", "Erdgaspreis"),
+])
+def test_ios350_ems_labels_do_not_create_cloud_routes(main, service, label, german):
+    entry = definitions()[main]
+    metadata = WARMLINK_SERVICE_REGISTERS[service]
+    assert entry["app_label"] == metadata["manufacturer_label"] == label
+    assert german in entry["name"] and german in metadata["name"]
+    assert entry["type"] == "RAW" and "unit" not in entry and "unit" not in metadata
+    assert entry["write_allowed"] is metadata["write_allowed"] is False
+    assert label not in WARMLINK_644_DISCOVERY_CODES
+    assert cloud_modbus_register(label) is None and cloud_modbus_register(main) is None
+
+
+def test_ios350_capability_and_sg_enum_preserve_runtime_meaning_and_write_policy():
+    from cloud.cloud_write_helpers import cloud_code_for_register
+    from cloud.warmlink_value_translator import translate_cloud_value
+    from core.foxair_phnix_core import decode_system_io_status_2146
+    from core.sg_ready import sg_status_description
+
+    data = definitions()
+    capability = data["2146"]
+    assert capability["baseline_v35"] == "0x022C" and capability["practical_status_bits"] == [4, 6, 8]
+    assert "Unterstützung" in capability["bit_descriptions"]["9"]
+    assert cloud_hint("2146")["bit_manufacturer_labels"]["9"] == "AI Frequency Regulation Support"
+    decoded = decode_system_io_status_2146(0x022C)
+    assert decoded["v35_capability_bit"] and not decoded["s10_control_active"]
+
+    sg = data["2133"]
+    hint = cloud_hint("SG Status")
+    assert sg["cloud_enum_labels"] == hint["cloud_enum_labels"] == {"5": "Standard"}
+    assert translate_cloud_value("SG Status", 5, sg, hint).display == "5 = Normalbetrieb (Standard)"
+    assert "Normalbetrieb" in sg_status_description(1, 5)
+    assert "RAW" in sg_status_description(5, 5)
+    assert sg["write_allowed"] is hint["write_allowed"] is False
+    assert cloud_code_for_register(2133, require_write_allowed=True) is None
+    assert cloud_modbus_register("2078+9") is None

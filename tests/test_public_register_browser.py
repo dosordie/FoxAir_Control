@@ -30,6 +30,16 @@ def test_public_register_browser_preserves_packed_fields_and_diagnostics(tmp_pat
     assert 14 in rows[2034]["contact_unknown_polarity_bits"]
     assert rows[2034]["access"] == "Nur lesen"
 
+    for address, label in ((2157, "PV_Power"), (2158, "NaturalGasPrice")):
+        row = rows[address]
+        assert row["app_label"] == label
+        assert row["type"] == "RAW" and row["access"] == "Nur lesen"
+        assert "unit" not in row and "code" not in row
+    assert "KI-Frequenzregelung" in rows[2146]["bit_map"]["9"]
+    assert "Standard" in rows[2133]["value_map"]["5"]
+    for address in (2115, 2116):
+        assert rows[address]["unit"] == "%" and rows[address]["access"] == "Nur lesen"
+
 
 def test_whole_word_access_is_not_inferred_from_read_only_fields():
     assert browser.access({"mode": "r/w", "byte_fields": {"low": {"write_allowed": False}}}) == "Nur lesen"

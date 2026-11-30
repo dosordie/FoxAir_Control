@@ -5,8 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cloud.register_resolver import resolve_cloud_register
-from cloud.warmlink_codes import cloud_hint
-from cloud.warmlink_ios308_catalog import WARMLINK_IOS308_CODE_SET
+from cloud.warmlink_codes import RETRY_WHEN_EMPTY_CLOUD_CODES, cloud_hint
 
 
 @dataclass(frozen=True)
@@ -84,9 +83,9 @@ class CloudSession:
         # A full scan rechecks support; retained stale values are not evidence of support.
         evidence = self.rows if fresh_rows is None else {row["code"]: row for row in fresh_rows}
         self.supported_codes = [code for code in candidates if evidence.get(code, {}).get("supported")]
-        # Empty app-requested candidates remain eligible for later live validation.
+        # Empty retryable candidates remain eligible for later live validation.
         # This is separate from proven support and from the local register namespace.
-        self.retry_codes = [code for code in candidates if code in WARMLINK_IOS308_CODE_SET
+        self.retry_codes = [code for code in candidates if code in RETRY_WHEN_EMPTY_CLOUD_CODES
                             and not evidence.get(code, {}).get("supported")]
         groups = classify_cloud_codes(self.supported_codes)
         self.live_codes, self.static_codes, self.other_codes = (

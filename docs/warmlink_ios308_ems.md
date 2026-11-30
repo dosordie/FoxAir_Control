@@ -13,7 +13,7 @@ Warmlink-Serviceeingänge auf Slave 0x63 werden getrennt von MAIN, User-SG-Ready
 und internen Firmwarepuffern behandelt. Alle 8001–8010 bleiben ohne
 Schreibfreigabe. Bestehende 8021–8028 und 8055 wurden nicht geändert.
 
-| Warmlink | MAIN-Spiegel | Bestätigte Bedeutung |
+| Warmlink | MAIN-Spiegel | Belegter Befund |
 | --- | --- | --- |
 | 8001 | 2151 | Übernommener EMS-/Remote-Modus 0..4; 0 kein Modus, Namen 1..4 offen |
 | 8002 | 2153 | Electricity_Price; Einheit/Skalierung offen |
@@ -21,8 +21,8 @@ Schreibfreigabe. Bestehende 8021–8028 und 8055 wurden nicht geändert.
 | 8004 | 2154 | OnGrid Power; signed int16, Einheit/Polarität offen |
 | 8005 | 2155 | Battery_SoC; RAW, keine bestätigte Prozentdarstellung |
 | 8006 | kein gleichnummerierter Spiegel | Synchronisations-/Generation-Token |
-| 8007 | 2157 | Neutraler EMS-Rohwert |
-| 8008 | 2158 | Neutraler EMS-Rohwert |
+| 8007 | 2157 | PV-Leistung (Herstellerlabel `PV_Power`), RAW |
+| 8008 | 2158 | Erdgaspreis (Herstellerlabel `NaturalGasPrice`), RAW |
 | 8009/8010 | unbekannt | Lesbare Rohwerte ohne erfundene Bedeutung |
 
 MAIN2152 ist ein u16-Bitfeld, kein direktes 800x-Datenregister:
@@ -67,9 +67,13 @@ vorherige Behandlung.
 
 Der Mitschnitt vom 10.10.2026 erfolgte mit ausgeschalteter WP. Der Folgetest
 vom 14.10.2026 **bei aktiver WP ist erledigt**: T_PWM_Out2, T_PWM_IN2_1 und
-T_PWM_IN2_2 liefern weiterhin keine Daten. Die Cloud-PWM-Forschung ist vorerst
-geparkt; keine zusätzliche Pumpenrückmeldung, Prozent-/Hz-Skalierung oder
-dauerhafte Unsupported-Klassifikation daraus ableiten. Zeitgleiche lokale
+T_PWM_IN2_2 liefern weiterhin keine Daten. Für diese drei Codes bleiben Bedeutung und Zuordnung offen. Der spätere GL9-Livevergleich
+bestätigt separat die numerischen Cloud-Codes **2115** (aktuelle Pumpen-PWM, 56 %)
+und **2116** (PWM-Rückmeldung, 9 %) gegen die gleichnummerierten MAIN-Werte.
+Beide sind lesend im Discovery-/Initialscan und im Live-Poll eingebunden.
+Der Desktop nutzt die bestehenden MAIN-Zeilen und übernimmt die Prozentwerte
+ohne Umrechnung. Eine gültige 0 ist ein Messwert. Bei leerer Antwort kann der
+letzte Messwert als veraltet erhalten bleiben. Zeitgleiche lokale
 Kompressor-/Pumpenwerte wurden im Livetest nicht separat protokolliert.
 
 Bestätigte Cloud-Aliasse sind implementiert: T49→2065 (°C), T50→2066 (K),
@@ -84,8 +88,7 @@ T58=0 ist ein gültiger DIGI1-Wert mit offener Bedeutung. T52–T56 lieferten ke
 Daten bzw. mindestens einen nicht genauer zugeordneten Nullwert. T06_1,
 T100–T109 und T112–T120 bleiben ungemappte Zusatzcodes; fehlende Daten sind kein
 dauerhafter Unsupported-Nachweis. Die alten Off-Werte sind historische
-Beobachtungen, keine zusätzliche Semantik. Snapshot-Historie und AI-/SG-API bleiben
-außerhalb des Scopes. Details und Primärbelege: [Register-Audit](register_audit_2026-10-15.md).
+Beobachtungen, keine zusätzliche Semantik. Details und Primärbelege: [Register-Audit](register_audit_2026-10-15.md).
 
 ## OTA-Prüfvorlage
 
@@ -115,3 +118,69 @@ Geräte-, Account- oder ICCID-Wechsel leert den Status und verwirft alte
 Antworten und Tokens. Der manuelle Worker nutzt die vorhandenen Credentials,
 WarmLinkCloudApi und den MAIN-Einzelread-Schließguard. Polling wird nicht
 gestoppt. Es gibt keine SMS-, Zahlungs-, Coupon-, Bestell- oder Verlängerungsfunktion.
+
+## WarmLink iOS 3.5.0 und Abgleich mit FoxAir Control Web
+
+Die folgenden POST-Abfragen laufen unter `/crmservice/api/`. Erfolg und Nutzdaten
+stehen getrennt im Antwortumschlag, etwa `error_code="0"`, `isReusltSuc=true` und
+`objectResult`. Der Web-Code akzeptiert auch `isResultSuc` und `success`.
+Die Beispiele beschreiben Feldnamen und Typen. Geräte-, Konto-, Protokoll- und
+Detailkennungen stammen aus der gewählten Sitzung.
+
+| Abfrage | Anfrage | Beobachtete Antwort und Grenzen |
+| --- | --- | --- |
+| `device/snapshot/listCollectData` | `deviceCode`, `address` als String, `startTime`/`endTime` im Format `YYYY-MM-DD HH:MM:SS`, `frequency`, `timeZone` | `objectResult` enthält `title`, `total`, `configId`, `valueList[{dateTime,addressValue}]` sowie `fengList`, `guList`, `pingList`. Die fachliche Semantik der drei Zusatzlisten und die allgemeine Bedeutung von `frequency` sind offen. |
+| `app/device/ota/judgeUpgradeList` | `deviceCode`; die Desktop-Debugvorlage enthält zusätzlich das beobachtete `appId` | Vier erfolgreiche Prüfungen mit `objectResult=[]` ergaben kein angebotenes Update. Der Web-Code prüft den Listentyp und ermittelt Angebot und Anzahl aus der Liste. Struktur nichtleerer Einträge und Updateablauf bleiben offen. |
+| `app/device/getControlDetailStatusByDeviceCode` | `deviceCode`, `pageIndex`, `pageSize`, `paramName`, `num`, `protocalId` (Herstellerschreibweise) | `objectResult.dataList` enthält unter anderem `address`, `num`, `content`, `dataValue`, `tranferUnit`, `detailId`, `rangeStart`, `rangeEnd`. Der Web-Abruf mit Seite 1, Größe 9999 und leeren Filtern lieferte live alle 206 Einträge. Weitere Seiten, verbindliche Seitengrenzen und Vollständigkeit für andere Geräte sind offen. |
+| `app/protocal/getEnumDataByDetailId` | `detailId` aus dem Servicekatalog | `objectResult` ist eine Liste. Beobachtete Felder sind `value`, `meaning`, `enMeaning`, `description`, `code`, `descriptionValue`. Der tatsächlich beobachtete Pfad hat zwischen `app` und `protocal` kein `device`. |
+| `app/device/ai/getAiInfoByDeviceCode` | `deviceCode`, Web-Kontext `country="Germany"` und `timezone="CET/CEST"` | `objectResult` enthält unter anderem `supportAIFreqState=1`, `enAIPower=0`, `supportSGReadyState=1`, `setSGReadyMode=0`. Unterstützung und Aktivierung werden separat ausgewiesen. Der gemeldete SG-Modus ist nicht der dekodierte Laufzeitstatus aus MAIN 2133. |
+
+Die Web-Implementierung ermittelt `protocalId` über
+`app/device/queryDeviceById` und `app/product/queryProductById`. Sie gleicht
+Katalogadressen mit bestätigten statischen Zuordnungen ab und gibt für
+ENUM-Abfragen kontogebundene, undurchsichtige Referenzen aus. Ein
+Herstellerfeld wie `num` oder `tranferUnit` allein belegt weder eine
+Abfragekennung noch die physische Einheit oder Schreibbarkeit.
+
+### Historienadressen und Zeitbezug
+
+- Die Adressen **2045–2048** lieferten mit `frequency=day` jeweils 25
+  stündliche Messpunkte in °C. **`2078+9`** lieferte mit
+  `frequency=month` 16 Tageswerte in kWh. Der Ausdruck bleibt eine
+  wörtliche Historienadresse. Er wird weder berechnet noch als MAIN-Register
+  oder `getDataByCode`-Code verwendet.
+- Das Web begrenzt Anfragen auf 31 Tage und verwendet `timeZone=1`.
+  Zeitstempel ohne Offset behandelt es als UTC+01:00. Das ist die
+  Referenzimplementierung und bestätigt keine allgemeine
+  Server-/Sommerzeitsemantik. Zeitstempel und endliche Zahlen werden vor
+  der Anzeige validiert.
+- Ein Eintrag für den laufenden Tag, auch `0.000` kWh, kann unvollständig
+  sein. Fehlende und ungültige Punkte werden ausgelassen. Gültige numerische
+  Nullwerte bleiben erhalten. Aggregation, Fenstergrenzen und Verhalten
+  anderer Geräteprofile bleiben offen.
+- Das Web lädt auf Anforderung, hält einen fünfminütigen Cache und wartet
+  nach einem Abrufversuch mindestens zehn Sekunden je Konto und Abfrageart.
+  Diese Grenzen sind Web-Verhalten, keine bestätigten Serverlimits.
+
+### Deutsche Hersteller-Metadaten im Desktop
+
+- **2157 / 0x63:8007** und **2158 / 0x63:8008** zeigen die oben genannten
+  Herstellerbezeichnungen auf Deutsch. Die Register bleiben lesbare
+  Rohwerte ohne bestätigte Einheit, Skalierung oder Regelwirkung.
+- **2146 Bit 9** heißt bei WarmLink `AI Frequency Regulation Support` und
+  zeigt die **Unterstützung der KI-Frequenzregelung**. V3.5 setzt es fest
+  in der Grundmaske `0x022C`. Ob KI-Regelung tatsächlich aktiv ist, lässt
+  sich aus dem Bit nicht ablesen.
+- **2133 Wert 5** hat das Cloud-ENUM-Label `Standard`. Im klassischen
+  Statuspfad entspricht die Desktop-Bezeichnung **Normalbetrieb**.
+  Die Erreichbarkeit auf der GL9 und die Statussemantik der erweiterten
+  SG-Pfade bleiben offen. Der Status bleibt nur lesbar.
+
+Die Desktop-Dokumentation referenziert die Web-Funktionen für Historie und
+OTA-Prüfung. Der vorhandene Desktop-Debugger behält seine manuelle
+Prüfvorlage. Der öffentliche Registerbrowser übernimmt Namen, Rohwerttypen,
+Nur-Lese-Kennzeichnung und Bit-/ENUM-Klartexte beim Generieren aus den
+Desktop-Daten. [#185](https://github.com/dosordie/FoxAir_Control/issues/185) ·
+[#209](https://github.com/dosordie/FoxAir_Control/issues/209) ·
+[Web #7](https://github.com/dosordie/FoxAir_Control_Web/issues/7) ·
+[Web-Implementierung](https://github.com/dosordie/FoxAir_Control_Web/blob/7802238/backend/cloud_insights.py)

@@ -19,10 +19,9 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
-from cloud.warmlink_codes import WARMLINK_PRODUCT_IDS
+from cloud.warmlink_codes import RETRY_WHEN_EMPTY_CLOUD_CODES, WARMLINK_PRODUCT_IDS
 from cloud.io_coordinator import serialized_cloud_io
 from cloud.device_metadata import debug_sim_status, safe_device_metadata
-from cloud.warmlink_ios308_catalog import WARMLINK_IOS308_CODE_SET
 
 SERVICE_ROOT = "https://cloud.linked-go.com:449"
 BASE_URL = SERVICE_ROOT + "/crmservice/api"
@@ -717,7 +716,7 @@ def normalize_data_values(response: dict[str, Any], requested_codes: list[str]) 
         value = item.get("value", item.get("dataValue", item.get("val", item.get("currentValue"))))
         live_supported = (value not in (None, "") and item.get("supported") is not False
                           and item.get("cloud_supported") is not False)
-        retry_when_empty = not live_supported and code in WARMLINK_IOS308_CODE_SET
+        retry_when_empty = not live_supported and code in RETRY_WHEN_EMPTY_CLOUD_CODES
         rows.append({
             **item,  # Preserve optional live metadata (unit, dataTypeAi, tmJson, ...).
             "code": code,
@@ -741,7 +740,7 @@ def normalize_data_values(response: dict[str, Any], requested_codes: list[str]) 
                 "rangeEnd": "",
                 "raw": {},
                 "supported": False,
-                "cloud_supported": None if code in WARMLINK_IOS308_CODE_SET else False,
-                "retry_when_empty": code in WARMLINK_IOS308_CODE_SET,
+                "cloud_supported": None if code in RETRY_WHEN_EMPTY_CLOUD_CODES else False,
+                "retry_when_empty": code in RETRY_WHEN_EMPTY_CLOUD_CODES,
             })
     return rows

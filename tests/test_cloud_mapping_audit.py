@@ -250,3 +250,49 @@ def test_sg_binary_word_and_distinct_numeric_cloud_code(application):
     assert 2119 not in window.table_rows
     assert window.register_table.rowCount() == 2
     window.deleteLater()
+
+
+@pytest.mark.parametrize(("code", "register", "live_value"), [("2115", 2115, 56), ("2116", 2116, 9)])
+def test_pump_pwm_polling_and_zero_are_independent_of_modbus(application, code, register, live_value):
+    from cloud.cloud_write_helpers import cloud_code_for_register
+    from cloud.polling import CloudSession
+    from cloud.warmlink_api import normalize_data_values
+
+    window = CloudWindow()
+    assert code in WARMLINK_644_DISCOVERY_CODES
+    assert resolve_cloud_register(code, cloud_hint(code)) == register
+    assert cloud_code_for_register(register, require_write_allowed=True) is None
+    session = CloudSession()
+    [missing] = normalize_data_values({"objectResult": []}, [code])
+    assert missing["cloud_supported"] is None and missing["retry_when_empty"]
+    session.classify([code], [missing])
+    assert session.retry_codes == [code] and not session.live_codes
+    window.apply_cloud_rows_to_main([missing])
+    assert register not in window.table_rows
+
+    live = cloud_row(str(live_value), code)
+    session.merge([live])
+    session.classify([code], [live])
+    assert session.live_codes == [code]
+    window.apply_cloud_rows_to_main([live])
+    assert window.register_value_sources(register).cloud_engineering == live_value
+
+    [zero] = normalize_data_values({"objectResult": [{"code": code, "value": 0}]}, [code])
+    assert zero["supported"] and not zero["retry_when_empty"]
+    session.merge([zero])
+    session.classify([code], [zero])
+    assert session.live_codes == [code]
+    info = window.regmap.get(register)
+    local = DecodedRegister(0x63, register, 0, 3, live_value, live_value, "",
+                            info.name, info.dtype, time.time())
+    window._upsert_register_row(local, False)
+    window.apply_cloud_rows_to_main([session.rows[code]])
+    assert window.register_table.rowCount() == 1
+    sources = window.register_value_sources(register)
+    assert sources.local_raw == live_value
+    assert sources.cloud_engineering == 0 and sources.cloud_display == "0 %"
+
+    session.merge([missing])
+    assert session.rows[code]["currentEmpty"] and session.rows[code]["stale"]
+    assert session.rows[code]["value"] == 0
+    window.deleteLater()

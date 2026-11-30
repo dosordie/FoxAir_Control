@@ -115,7 +115,7 @@ class SGReadyEditorDialog(QDialog):
         form.addRow("SG08 – High-PV E-Heizer / Zusatzfunktion (1341):", self.sg08_combo)
 
         self.sg_status_label = QLabel("--")
-        self.sg_status_label.setToolTip("Read-only: Register 2133 zeigt im klassischen Pfad den aktiven SG-Modus. Bei SG01=7 entspricht 1=Low PV, 2=Neutral und 3=High PV.")
+        self.sg_status_label.setToolTip("Read-only: Register 2133 zeigt im klassischen Pfad den aktiven SG-Modus. Bei SG01=7 entspricht 1=Low PV, 2=Neutral und 3=High PV. Cloud-Wert 5 heißt Standard (Normalbetrieb).")
         form.addRow("Aktiver SG-Modus (2133, read-only):", self.sg_status_label)
 
         for reg_no in sorted(self.SG_REGS - {2133}):

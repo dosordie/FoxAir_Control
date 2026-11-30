@@ -128,6 +128,30 @@ def test_initial_scan_then_only_live_with_partial_updates(fake_api):
     assert ("DISCOVERING", 2, 2) in progress
 
 
+def test_pump_pwm_requested_on_initial_scan_and_live_poll(fake_api, monkeypatch):
+    replies = iter((
+        [{"code": "2115", "value": 56}],
+        [{"code": "2115", "value": 0}, {"code": "2116", "value": 9}],
+    ))
+
+    def read(self, device, codes, **kwargs):
+        self.calls.append(("read", list(codes)))
+        return success(next(replies))
+
+    monkeypatch.setattr(fake_api, "get_data_by_code_batched", read)
+    worker = workers.WarmLinkCloudWorker(
+        "user", "password", ["2115", "2116"], device_code="device", initial_token="token",
+    )
+    updates = []
+    worker.data.connect(updates.append)
+    run_cycles(worker)
+    reads = [call[1] for call in fake_api.created[-1].calls if isinstance(call, tuple) and call[0] == "read"]
+    assert reads == [["2115", "2116"], ["2115", "2116"]]
+    assert not updates[0][1]["supported"]
+    assert {row["code"]: row["value"] for row in updates[1]} == {"2115": 0, "2116": 9}
+    assert all(row["supported"] for row in updates[1])
+
+
 def test_restart_reuses_validated_device_and_supported_groups(fake_api):
     first = poll_worker(poll_once=True)
     first.run()

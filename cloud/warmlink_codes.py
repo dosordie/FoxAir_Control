@@ -15,7 +15,7 @@ zusätzliche Cloud-Aliase/Livewerte aus direkten getDataByCode-Gegenchecks ergä
 
 from __future__ import annotations
 
-from cloud.warmlink_ios308_catalog import WARMLINK_IOS308_CODES, ios308_code_metadata
+from cloud.warmlink_ios308_catalog import WARMLINK_IOS308_CODES, WARMLINK_IOS308_CODE_SET, ios308_code_metadata
 
 from cloud.warmlink_644_catalog import (
     WARMLINK_644_APP_PARAMETERS,
@@ -473,8 +473,8 @@ WARMLINK_SERVICE_REGISTERS: dict[int, dict[str, object]] = {
     8004: {"name":"Netzleistung / OnGrid Power","type":"int16","mode":"service-observed","write_allowed":False,"effect":"Signed int16 Netzleistungs-Rohwert; MAIN1427 ist ein separater lokaler Schwellwert, kein Spiegel von 8004; Einheit und Polarität offen","source":"Issue #180; GoHeating Pro Android 1.0.0 / Mainboard RE","main_mirror":2154},
     8005: {"name":"Batterieladezustand / Battery SoC","type":"uint16","mode":"service-observed","write_allowed":False,"effect":"Batterieladezustand als RAW; Skalierung offen, keine bestätigte Prozentdarstellung","source":"Issue #180; GoHeating Pro Android 1.0.0 / Mainboard RE","main_mirror":2155},
     8006: {"name":"Remote-Synchronisations-/Generation-Token","type":"uint16","mode":"service-observed","write_allowed":False,"effect":"Bidirektionales Synchronisations-/Generation-Token; Änderung stößt Remote-Control-Sync/Handshake an; kein gleichnummerierter MAIN-Spiegel","source":"Issue #180; GoHeating Pro Android 1.0.0 / Mainboard RE"},
-    8007: {"name":"Warmlink-EMS-Rohwert 8007","type":"uint16","mode":"service-observed","write_allowed":False,"effect":"Lesbarer EMS-Rohwert; Semantik offen","source":"Issue #180; GoHeating Pro Android 1.0.0 / Mainboard RE","main_mirror":2157},
-    8008: {"name":"Warmlink-EMS-Rohwert 8008","type":"uint16","mode":"service-observed","write_allowed":False,"effect":"Lesbarer EMS-Rohwert; Semantik offen","source":"Issue #180; GoHeating Pro Android 1.0.0 / Mainboard RE","main_mirror":2158},
+    8007: {"name":"PV-Leistung (EMS-Rohwert)","manufacturer_label":"PV_Power","type":"uint16","mode":"service-observed","write_allowed":False,"effect":"Lesbarer EMS-Rohwert. Einheit, Skalierung und Regelwirkung offen.","source":"WarmLink iOS 3.5.0, Hersteller-Servicekatalog (#209); MAIN-/Service-Spiegel laut Firmwareanalyse (#180)","main_mirror":2157},
+    8008: {"name":"Erdgaspreis (EMS-Rohwert)","manufacturer_label":"NaturalGasPrice","type":"uint16","mode":"service-observed","write_allowed":False,"effect":"Lesbarer EMS-Rohwert. Einheit, Skalierung und Regelwirkung offen.","source":"WarmLink iOS 3.5.0, Hersteller-Servicekatalog (#209); MAIN-/Service-Spiegel laut Firmwareanalyse (#180)","main_mirror":2158},
     8009: {"name":"Warmlink-Rohwert 8009","type":"uint16","mode":"service-observed","write_allowed":False,"effect":"Lesbarer Rohwert; Semantik unbekannt","source":"Issue #180; GoHeating Pro Android 1.0.0 / Mainboard RE"},
     8010: {"name":"Warmlink-Rohwert 8010","type":"uint16","mode":"service-observed","write_allowed":False,"effect":"Lesbarer Rohwert; Semantik unbekannt","source":"Issue #180; GoHeating Pro Android 1.0.0 / Mainboard RE"},
     8021: {"name": "Cooling Compressor Frequency Cap", "type": "uint16", "mode": "service-write", "write_allowed": False, "operating_mode": "Cooling", "ttl_minutes": 20, "ttl_group": "frequency_caps", "effect": "effective_reference = min(normal_frequency_reference, remote_cap)"},
@@ -541,9 +541,9 @@ WARMLINK_CLOUD_CODE_HINTS: dict[str, dict[str, object]] = {'1206': {'allow_code_
           'dataType': 'bitword16',
           'local_code': '2146',
           'modbus_register': 2146,
-          'name': 'Cloud-Code 2146',
-          'note': 'Auto-confirmed by mapping export: code/name match and value diff=0; live/status value, not '
-                  'write-enabled',
+          'name': 'System-/I/O-Statuswort',
+          'bit_manufacturer_labels': {'9': 'AI Frequency Regulation Support'},
+          'note': 'WarmLink iOS 3.5.0 nennt Bit 9 „AI Frequency Regulation Support“. Das Bit meldet Unterstützung und gibt keinen Aufschluss über eine aktuell aktive Regelung.',
           'write_allowed': False},
  'A03': {'cloud_dataType': 'TEMP',
          'confidence': 'confirmed',
@@ -2348,8 +2348,10 @@ WARMLINK_CLOUD_CODE_HINTS: dict[str, dict[str, object]] = {'1206': {'allow_code_
                'local_code': 'SGstatus',
                'modbus_register': 2133,
                'name': 'SG Status',
-               'note': 'Register 2133 = SG Status; GL9/644 live test 2026-10-06 returned 3 while cloud code 2119 returned 0. Im klassischen Pfad gelten die Modi 0..4; bei SG01=7 sind 1..3 als Low PV, Neutral und High PV bestätigt. Die Semantik bei SG01=5/6 bleibt offen.',
-               'rangeEnd': '4',
+               'note': 'Register 2133 = SG Status; GL9/644 lieferte am 06.10.2026 den Status 3, während Cloud-Code 2119 den Wert 0 lieferte. Im klassischen Pfad gelten die Modi 0..4; bei SG01=7 sind 1..3 als Low PV, Neutral und High PV bestätigt. Die Semantik bei SG01=5/6 bleibt offen. WarmLink iOS 3.5.0 bestätigt für Statuswert 5 die Cloud-ENUM-Bezeichnung „Standard“ (Normalbetrieb). Ob die GL9 diesen Status vor Ort erreicht, ist offen.',
+               'rangeEnd': '5',
+               'cloud_enum_labels': {'5': 'Standard'},
+               'value_map': {'5': 'Normalbetrieb (Standard)'},
                'rangeStart': '0',
                'write_allowed': False},
  'SG01': {'cloud_dataType': 'ENUM',
@@ -3287,8 +3289,17 @@ for _code, (_reg, _name, _unit) in _CONSOLIDATED_T_READ_MAPPINGS.items():
         "name": _name, "unit": _unit, "write_allowed": False,
         "note": "Cloud→MAIN mapping confirmed by consolidation request 2026-11-08; cloud values retain API engineering scale.",
     }
+PUMP_PWM_CLOUD_CODES = ("2115", "2116")
+RETRY_WHEN_EMPTY_CLOUD_CODES = WARMLINK_IOS308_CODE_SET.union(PUMP_PWM_CLOUD_CODES)
+for _code, _name, _value in zip(PUMP_PWM_CLOUD_CODES, ("UP PWM aktuell", "PWM-Rückmeldung der UP"), (56, 9)):
+    WARMLINK_CLOUD_CODE_HINTS[_code] = {
+        "confidence": "confirmed", "modbus_register": int(_code), "allow_code_mismatch": True,
+        "name": _name, "unit": "%", "ignore_live_unit": True, "write_allowed": False,
+        "note": f"GL9-Livevergleich (#185): Cloud entspricht MAIN ({_value} %).",
+    }
+
 ALL_WARMLINK_CLOUD_CODES = list(dict.fromkeys([
-    *ALL_WARMLINK_CLOUD_CODES, *_CONSOLIDATED_T_READ_MAPPINGS,
+    *ALL_WARMLINK_CLOUD_CODES, *_CONSOLIDATED_T_READ_MAPPINGS, *PUMP_PWM_CLOUD_CODES,
 ]))
 DEFAULT_WARMLINK_CLOUD_CODES = list(ALL_WARMLINK_CLOUD_CODES)
 

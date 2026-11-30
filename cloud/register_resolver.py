@@ -21,6 +21,8 @@ CONFIRMED_REGISTER_ALIASES: dict[str, int] = {
     "Zone 2 Room Temp": 2162,
     "Zone 2 Mixing Valve": 2163,
     "2146": 2146,
+    "2115": 2115,
+    "2116": 2116,
     "Power": 1011,
     "Mode": 1012,
     "ModeState": 2012,

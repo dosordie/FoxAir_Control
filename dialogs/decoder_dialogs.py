@@ -599,10 +599,10 @@ class SystemIOStatusDecoderDialog(QDialog):
                 "Signed Rohwert aus Unit 0x61; physikalische Semantik/Einheit noch offen.",
             ),
             (
-                "V3.5 Capability-Kennbit",
+                "Unterstützung der KI-Frequenzregelung",
                 "2146 Bit 9",
                 bit_state(9, "gesetzt", "nicht gesetzt"),
-                "In V3.5 fest gesetzt; nur Signaturhinweis, keine alleinige Firmware-Versionserkennung.",
+                "In V3.5 fest gesetzt. Meldet Unterstützung, keine Aussage zur aktuell aktiven Regelung oder Firmware-Version.",
             ),
         ]
 

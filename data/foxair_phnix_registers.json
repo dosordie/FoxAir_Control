@@ -6147,7 +6147,9 @@
     "mode": "read",
     "name": "UP PWM aktuell",
     "type": "PERCENT",
-    "unit": "%"
+    "unit": "%",
+    "write_allowed": false,
+    "description": "GL9-Livevergleich: Cloud-Code 2115 und MAIN 2115 lieferten denselben Prozentwert (56 %). Der Cloud-Wert wird unverändert angezeigt."
   },
   "2116": {
     "function": "16",
@@ -6155,7 +6157,9 @@
     "name": "PWM-Rückmeldung (Durchfluss) der UP",
     "type": "PERCENT",
     "unit": "%",
-    "notes": "selbst getestet."
+    "notes": "selbst getestet.",
+    "write_allowed": false,
+    "description": "GL9-Livevergleich: Cloud-Code 2116 und MAIN 2116 lieferten denselben Prozentwert (9 %). Der Cloud-Wert wird unverändert angezeigt."
   },
   "2117": {
     "function": "16",
@@ -6293,9 +6297,14 @@
       "2": "Klassisch: Mode 2 / wenig PV | SG01=7: Neutralbetrieb",
       "3": "Klassisch: Mode 3 / mittel PV | SG01=7: High PV / Temperatur-Offsets",
       "4": "Klassisch: Mode 4 / High PV",
-      "5": "Klassisch: Normalbetrieb"
+      "5": "Klassisch: Normalbetrieb (Cloud: Standard)"
     },
-    "description": "Aktiver SG-Ready-/Betriebsstatus. Bedeutung von 1..3 hängt von SG01/1334 ab: im klassischen Pfad klassische SG-Modi, bei SG01=7 Low PV/Neutral/High PV. Die Detailsemantik für die physischen erweiterten Modi 5/6 ist noch nicht vollständig aufgelöst. V3.4 bildet interne Zustände 6/7/8 für SG01=7 auf 2133 = 1/2/3 ab. Reagiert zeitverzögert; der Klemmstatus ist sofort in Register 2034 sichtbar."
+    "description": "Aktiver SG-Ready-/Betriebsstatus. Bedeutung von 1..3 hängt von SG01/1334 ab: im klassischen Pfad klassische SG-Modi, bei SG01=7 Low PV/Neutral/High PV. Die Detailsemantik für die physischen erweiterten Modi 5/6 ist noch nicht vollständig aufgelöst. V3.4 bildet interne Zustände 6/7/8 für SG01=7 auf 2133 = 1/2/3 ab. Reagiert zeitverzögert; der Klemmstatus ist sofort in Register 2034 sichtbar. WarmLink iOS 3.5.0 bestätigt für Statuswert 5 die Cloud-ENUM-Bezeichnung „Standard“ (Normalbetrieb). Ob die GL9 diesen Status vor Ort erreicht, ist offen.",
+    "cloud_enum_labels": {
+      "5": "Standard"
+    },
+    "write_allowed": false,
+    "audit_description": true
   },
   "2134": {
     "function": "03",
@@ -6427,7 +6436,7 @@
     "type": "BITFIELD",
     "name": "System-/I/O-Statuswort / Capability-Bitfeld",
     "note": "Kein Temperaturwert. V3.3/V3.4 Basis 0x002C (Bits 2,3,5 fest), V3.5 Basis 0x022C (zusätzlich Bit9 fest). Dynamisch: Bit1 = HYD61:2049 Bit1 bei H30=3; Bit4 = Heiz-/Sommerabschaltung; Bit6 = H07=2/S10-Hardwaresteuerpfad aktiv; Bit8 = 60-s-Service-/Engineering-Qualifizierung aus ENG:A:5036, die H07=2/S10 während der Qualifizierung sperrt.",
-    "description": "Zusammengefasstes Mainboard-System-/I/O-Statuswort mit Bezug zu optionalem Hydraulikmodul, Heiz-/Sommerabschaltung und H07=2/S10-Hardwaresteuerung. Für die normale UI sind vor allem Bit4 sowie bei H07=2 Bit6/Bit8 praktisch relevant.",
+    "description": "System-/I/O-Statuswort, kein Temperaturwert. V3.3/V3.4 Basis 0x002C; V3.5 Basis 0x022C durch zusätzlich festes Bit9. Bit1 = HYD61:2049 Bit1 bei H30=3; Bit4 = Heiz-/Sommerabschaltung MAIN:1464/1465; Bit6 = H07=2/S10-Hardwaresteuerpfad aktiv; Bit8 = 60-s-Service-/Engineering-Qualifizierung aus ENG:A:5036; sie sperrt H07=2/S10 und verzweigt im Abtaupfad in einen Sonder-Handshake über ENG:A:5035. Bits 2/3/5 sind feste Basisbits. WarmLink iOS 3.5.0 nennt Bit 9 „AI Frequency Regulation Support“. Das Bit meldet Unterstützung und gibt keinen Aufschluss über eine aktuell aktive Regelung.",
     "bit_map": {
       "1": "HYD61:2049 Bit1 (H30=3; Herstellersemantik offen)",
       "2": "Basis-/Capability-Bit, fest gesetzt",
@@ -6436,7 +6445,7 @@
       "5": "Basis-/Capability-Bit, fest gesetzt",
       "6": "H07=2 / S10-Hardwaresteuerpfad aktiv/freigegeben",
       "8": "Service-/Engineering-Qualifizierung aktiv (ENG:A:5036; sperrt H07=2/S10 und beeinflusst den Abtau-Sonderpfad)",
-      "9": "V3.5 Capability-/Signaturbit, fest gesetzt"
+      "9": "KI-Frequenzregelung wird unterstützt (V3.5 fest gesetzt)"
     },
     "baseline": "0x002C",
     "baseline_v35": "0x022C",
@@ -6444,7 +6453,11 @@
       4,
       6,
       8
-    ]
+    ],
+    "bit_descriptions": {
+      "9": "WarmLink iOS 3.5.0 nennt Bit 9 „AI Frequency Regulation Support“. Das Bit meldet Unterstützung und gibt keinen Aufschluss über eine aktuell aktive Regelung."
+    },
+    "audit_description": true
   },
   "2147": {
     "function": "03",
@@ -7431,28 +7444,32 @@
   "2157": {
     "function": "03",
     "mode": "read",
-    "name": "Warmlink-EMS-Rohwert 2157",
+    "name": "PV-Leistung (EMS-Rohwert)",
     "type": "RAW",
-    "description": "Warmlink-EMS-Rohwert aus 0x63:8007. Semantik offen, kein Herstellername belegt. MAIN1697 ist ein interner Puffer-Alias, keine User-Schreibadresse.",
+    "description": "WarmLink iOS 3.5.0 führt MAIN unter „PV_Power“ (PV-Leistung). Lesbarer EMS-Rohwert aus 0x63:8007. Einheit, Skalierung und Regelwirkung bleiben offen. MAIN1697 ist ein interner Puffer-Alias.",
     "write_allowed": false,
-    "source": "https://github.com/dosordie/FoxAir_Control/issues/180",
+    "source": "WarmLink iOS 3.5.0, Hersteller-Servicekatalog (#209); MAIN-/Service-Spiegel laut Firmwareanalyse (#180)",
     "service_source": {
       "slave_addr": "0x63",
       "register": 8007
-    }
+    },
+    "app_label": "PV_Power",
+    "audit_description": true
   },
   "2158": {
     "function": "03",
     "mode": "read",
-    "name": "Warmlink-EMS-Rohwert 2158",
+    "name": "Erdgaspreis (EMS-Rohwert)",
     "type": "RAW",
-    "description": "Warmlink-EMS-Rohwert aus 0x63:8008. Semantik offen, kein Herstellername belegt. MAIN1698 ist ein interner Puffer-Alias, keine User-Schreibadresse.",
+    "description": "WarmLink iOS 3.5.0 führt MAIN unter „NaturalGasPrice“ (Erdgaspreis). Lesbarer EMS-Rohwert aus 0x63:8008. Einheit, Skalierung und Regelwirkung bleiben offen. MAIN1698 ist ein interner Puffer-Alias.",
     "write_allowed": false,
-    "source": "https://github.com/dosordie/FoxAir_Control/issues/180",
+    "source": "WarmLink iOS 3.5.0, Hersteller-Servicekatalog (#209); MAIN-/Service-Spiegel laut Firmwareanalyse (#180)",
     "service_source": {
       "slave_addr": "0x63",
       "register": 8008
-    }
+    },
+    "app_label": "NaturalGasPrice",
+    "audit_description": true
   },
   "1381": {
     "type": "TEMP1",

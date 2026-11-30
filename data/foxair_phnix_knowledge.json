@@ -2954,10 +2954,12 @@
     "default": "0"
   },
   "2115": {
-    "description": "tatsächlicher Testwert, bei Pumpe aus wird 100 angezeigt Einheit %.",
+    "description": "tatsächlicher Testwert, bei Pumpe aus wird 100 angezeigt Einheit %. GL9-Livevergleich: Cloud-Code 2115 und MAIN 2115 lieferten denselben Prozentwert (56 %). Der Cloud-Wert wird unverändert angezeigt.",
     "source": "User correction 2026-06-19"
   },
-  "2116": {},
+  "2116": {
+    "description": "GL9-Livevergleich: Cloud-Code 2116 und MAIN 2116 lieferten denselben Prozentwert (9 %). Der Cloud-Wert wird unverändert angezeigt."
+  },
   "2117": {},
   "2118": {},
   "2119": {},
@@ -3084,8 +3086,8 @@
     "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
   },
   "2146": {
-    "description": "System-/I/O-Statuswort, kein Temperaturwert. V3.3/V3.4 Basis 0x002C; V3.5 Basis 0x022C durch zusätzlich festes Bit9. Bit1 = HYD61:2049 Bit1 bei H30=3; Bit4 = Heiz-/Sommerabschaltung MAIN:1464/1465; Bit6 = H07=2/S10-Hardwaresteuerpfad aktiv; Bit8 = 60-s-Service-/Engineering-Qualifizierung aus ENG:A:5036; sie sperrt H07=2/S10 und verzweigt im Abtaupfad in einen Sonder-Handshake über ENG:A:5035. Bits 2/3/5 sind feste Basisbits.",
-    "source": "V3.5 Disassembly 0x0806CD68ff / 0x08088054; KASKADENBETRIEB-MASTER-SLAVE.md"
+    "description": "System-/I/O-Statuswort, kein Temperaturwert. V3.3/V3.4 Basis 0x002C; V3.5 Basis 0x022C durch zusätzlich festes Bit9. Bit1 = HYD61:2049 Bit1 bei H30=3; Bit4 = Heiz-/Sommerabschaltung MAIN:1464/1465; Bit6 = H07=2/S10-Hardwaresteuerpfad aktiv; Bit8 = 60-s-Service-/Engineering-Qualifizierung aus ENG:A:5036; sie sperrt H07=2/S10 und verzweigt im Abtaupfad in einen Sonder-Handshake über ENG:A:5035. Bits 2/3/5 sind feste Basisbits. WarmLink iOS 3.5.0 nennt Bit 9 „AI Frequency Regulation Support“. Das Bit meldet Unterstützung und gibt keinen Aufschluss über eine aktuell aktive Regelung.",
+    "source": "V3.5 Disassembly 0x0806CD68ff / 0x08088054; KASKADENBETRIEB-MASTER-SLAVE.md; WarmLink iOS 3.5.0 (#209)"
   },
   "2139": {
     "description": "Bit4 meldet den aktiven A38-Niederdruck-Frequenzlimiter. Bei aktivem Limiter wird MAIN:2115 auf 100 % gesetzt und die 10-min-Auto-PWM-Qualifizierung zurückgesetzt. Weitere bestätigte Bits laut Issue #176: Bit8 SG-/Zusatzheizungs-Frequenzlimit und Bit10 dreiphasiger Strom-Soft-Limiter. V3.5 zusätzlich bestätigt: Bits 0/2 sind T02-/temperaturabhängige Schutz-/Frequenzregelzustände. Ihr interner State 1 begrenzt den neuen Frequenzkandidaten nach oben auf MAIN:2071/T30; Herstellername und sämtliche State-2-Wirkungen bleiben offen. Bit 9 entspricht MAIN:2152 Bit 6 (Mode-4-Klasse 1/2), kein Inverterfehler. Das Bit unterscheidet weder die Klasse noch eine aktuell messbare Kappung. Kein allgemeiner Pumpenoverride aus MAIN:2139; die A38-spezifische Wirkung bleibt getrennt.",
@@ -3186,12 +3188,12 @@
     "source": "GoHeating Pro Android 1.0.0 OEM strings + Mainboard RE; https://github.com/dosordie/FoxAir_Control/issues/180"
   },
   "2157": {
-    "description": "Warmlink-EMS-Rohwert aus 0x63:8007. Semantik offen, kein Herstellername belegt. MAIN1697 ist ein interner Puffer-Alias, keine User-Schreibadresse.",
-    "source": "GoHeating Pro Android 1.0.0 OEM strings + Mainboard RE; https://github.com/dosordie/FoxAir_Control/issues/180"
+    "description": "WarmLink iOS 3.5.0 führt MAIN unter „PV_Power“ (PV-Leistung). Lesbarer EMS-Rohwert aus 0x63:8007. Einheit, Skalierung und Regelwirkung bleiben offen. MAIN1697 ist ein interner Puffer-Alias.",
+    "source": "WarmLink iOS 3.5.0, Hersteller-Servicekatalog (#209); MAIN-/Service-Spiegel laut Firmwareanalyse (#180)"
   },
   "2158": {
-    "description": "Warmlink-EMS-Rohwert aus 0x63:8008. Semantik offen, kein Herstellername belegt. MAIN1698 ist ein interner Puffer-Alias, keine User-Schreibadresse.",
-    "source": "GoHeating Pro Android 1.0.0 OEM strings + Mainboard RE; https://github.com/dosordie/FoxAir_Control/issues/180"
+    "description": "WarmLink iOS 3.5.0 führt MAIN unter „NaturalGasPrice“ (Erdgaspreis). Lesbarer EMS-Rohwert aus 0x63:8008. Einheit, Skalierung und Regelwirkung bleiben offen. MAIN1698 ist ein interner Puffer-Alias.",
+    "source": "WarmLink iOS 3.5.0, Hersteller-Servicekatalog (#209); MAIN-/Service-Spiegel laut Firmwareanalyse (#180)"
   },
   "1381": {
     "description": "Bestätigte V3.5-Kennlinienfunktion der zweiten Zone; sechs gemeinsam verarbeitete Parameter MAIN:1381–1386. Endgültige Zuordnung der Außentemperatur-Stützstellen und versionsabhängige Skalierungsdetails offen, daher unsigned Rohwert ohne Einheit. Live: LTE/Warmlink je RAW 350, Display je 0. Display-Nullwerte beweisen weder Unbenutztheit noch einen Synchronisationsfehler; Quellen getrennt halten.",
@@ -3232,5 +3234,9 @@
   "1476": {
     "description": "Wartezeit ab stabilem elektrischem WW-Dreiwegeventil-Ausgang für den SET-Pfad der lokalen Hauptpumpe. Eine bereits laufende Pumpe kann eingeschaltet bleiben. Die Verdichterstopps beim Wechsel zwischen Heizen und Warmwasser gelten unabhängig. Die Firmware behandelt Rohwert 0 als 5 s.",
     "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214"
+  },
+  "2133": {
+    "description": "WarmLink iOS 3.5.0 bestätigt für Statuswert 5 die Cloud-ENUM-Bezeichnung „Standard“ (Normalbetrieb). Ob die GL9 diesen Status vor Ort erreicht, ist offen.",
+    "source": "WarmLink iOS 3.5.0, Cloud-ENUM-Abfrage (#209)"
   }
 }

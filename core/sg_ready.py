@@ -64,4 +64,5 @@ def sg_status_description(sg_mode: int, status: int) -> str:
         2: "SG Mode 2 / wenig PV",
         3: "SG Mode 3 / mittel PV",
         4: "SG Mode 4 / High PV",
+        5: "Normalbetrieb (Cloud: Standard)",
     }.get(int(status), "unbekannt / nicht interpretiert")
