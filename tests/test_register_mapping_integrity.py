@@ -202,7 +202,8 @@ def test_issue_register_mappings_and_diag_bitmaps():
     assert "S10-Hardwaresteuerpfad aktiv" in main["2146"]["bit_map"]["6"]
     assert "60-s-Service-/Engineering-Qualifizierung" in main["2146"]["note"]
     assert "ENG:A:5036" in main["2146"]["bit_map"]["8"]
-    assert "V3.5 Capability" in main["2146"]["bit_map"]["9"]
+    assert "KI-Frequenzregelung" in main["2146"]["bit_map"]["9"]
+    assert "V3.5 fest gesetzt" in main["2146"]["bit_map"]["9"]
     assert main["2147"]["type"] == "INT16"
     assert "HYD61:2050" in main["2147"]["note"]
     assert main["1349"]["write_min"] == 1
