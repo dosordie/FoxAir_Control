@@ -19,6 +19,7 @@ from cloud.warmlink_api import (
     translate_cloud_error_message,
 )
 from cloud.metadata import resolve_cloud_range
+from cloud.register_resolver import resolve_cloud_field
 from cloud.polling import CloudSession, CloudTimingState
 from cloud.token_store import (
     AsyncKeyringStore, KEYRING_SERVICE, delete_password, delete_token,
@@ -1542,6 +1543,11 @@ class WarmLinkCloudDialog(QDialog):
         write_allowed = bool(hint.get("write_allowed", False))
         reg_no, register_json_code, error = self.main_window._validated_cloud_modbus_register(code, hint)
         if reg_no is None:
+            field = resolve_cloud_field(code, hint)
+            if field:
+                return {"mapping_status": "OK", "modbus_register": str(hint["field_register"]),
+                        "local_code_hint": code, "register_json_code": field.get("code", ""),
+                        "confidence": confidence, "write_allowed": False}
             return {"mapping_status": "Cloud-only" if not hint else "Kein Register", "modbus_register": "", "local_code_hint": local_code_hint, "register_json_code": "", "confidence": confidence, "write_allowed": write_allowed}
         if confidence == "derived" and hint.get("cloud_read_live_confirmed"):
             status = "Schema-abgeleitet; Modbusvergleich offen"

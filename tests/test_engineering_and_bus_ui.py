@@ -21,8 +21,8 @@ def test_engineering_visibility_defaults_off_and_does_not_change_metadata():
         assert not engineering_parameter_is_visible(definitions[register], {"show_engineering_parameters": False})
         assert engineering_parameter_is_visible(definitions[register], {"show_engineering_parameters": True})
 
-    assert definitions["1430"]["code"] == "MAIN1430"
-    assert definitions["1492"]["code"] == "MAIN1492"
+    assert not definitions["1430"].get("code")
+    assert not definitions["1492"].get("code")
     assert definitions["1540"]["code"] == "REMOTE1540"
 
 

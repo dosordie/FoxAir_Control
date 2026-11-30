@@ -8,7 +8,7 @@ from pathlib import Path
 from cloud.register_resolver import resolve_cloud_register
 from cloud.warmlink_codes import WARMLINK_644_DISCOVERY_CODES, cloud_hint
 from cloud.warmlink_value_translator import translate_cloud_value
-from core.foxair_phnix_core import numeric_value_by_type
+from core.foxair_phnix_core import numeric_value_by_type, unavailable_register_value
 
 LIVE_REGISTERS = tuple(range(2001, 2091))
 CSV_HEADER = ("timestamp", "source", "device", *(str(reg) for reg in LIVE_REGISTERS))
@@ -29,6 +29,8 @@ def csv_number(value):
 def local_engineering_value(register, regmap):
     info = regmap.get(register.reg)
     dtype = str(register.dtype or info.dtype).upper()
+    if unavailable_register_value(info.metadata or {}, register.raw_value):
+        return None
     if dtype in {"BITFIELD", "FAULT_BITS", "UINT16", "UNSIGNED INT16"} or info.bit_map or info.value_map:
         return int(register.raw_value) & 0xFFFF
     return numeric_value_by_type(register.raw_value, dtype)

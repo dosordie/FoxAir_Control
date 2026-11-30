@@ -90,18 +90,18 @@ def test_fw33_confirmed_register_metadata_and_interface_boundary():
     assert sg01_values["3"] == "Klassisch: Modbus 8801 / 4 Zustände"
     assert sg01_values["4"] == "AI Saving / Remote Energy Control"
     assert all(str(value) in sg01_values for value in (5, 6, 7))
-    assert "tatsächlich laufend" in main["2019"]["bit_map"]["0"]
-    assert "Lüfter tatsächlich aktiv" in main["2019"]["bit_map"]["2"]
+    assert main["2019"]["bit_map"]["0"] == "O01 Kompressor läuft"
+    assert main["2019"]["bit_map"]["2"] == "O03 Lüfter aktiv"
     assert main["2057"]["name"] == "T35 / AC Input Current"
     assert main["2071"]["name"] == "Kompressor-Sollfrequenz"
     assert "Parameterblock" in main["2109"]["name"]
     assert main["2109"]["type"] == "BITFIELD"
     assert main["2136"]["type"] == "TEMP1"
     assert main["2137"]["type"] == main["2138"]["type"] == "POWER_KW_X10"
-    assert main["2125"]["name"].endswith("High Word")
-    assert main["2126"]["name"].endswith("Low Word")
-    assert main["2127"]["name"].endswith("High Word")
-    assert main["2128"]["name"].endswith("Low Word")
+    assert main["2125"]["name"] == "Energiezähler elektrisch Warmwasser - High"
+    assert main["2126"]["name"] == "Energiezähler elektrisch Warmwasser - Low"
+    assert main["2127"]["name"] == "Energiezähler Wärmemenge Warmwasser - High"
+    assert main["2128"]["name"] == "Energiezähler Wärmemenge Warmwasser - Low"
     assert main["2178"]["type"] == main["2180"]["type"] == "TEMP1"
     assert main["2179"]["type"] == "DIGI5"
     assert main["2179"]["unit"] == "% rF"
@@ -121,8 +121,7 @@ def test_fw34_external_outdoor_sensor_metadata_and_fallback():
     assert "fällt die Regelung auf T04 zurück" in selector["description"]
     assert main["2033"]["name"] == "optionaler zweiter Außentemperaturfühler"
     assert main["2034"]["bit_map"]["5"] == "S06 Fernheizung/Kühlung / Remote Heat-Cool"
-    assert "noch nicht abschließend bestätigt" in main["2034"]["description"]
-    assert "könnte DIN2 entsprechen" in main["2034"]["description"]
+    assert main["2034"]["bit_map"]["3"] == "S04 Überhitzungsschalter elektrischer Heizer"
     assert "2033=409,1 ohne bestätigte Einheit" in main["2088"]["description"]
     assert main["2048"]["name"] == "Verwendete Außentemperatur / Outdoor temperature in use"
     assert "including fallback" in main["2048"]["description_en"]
@@ -160,15 +159,15 @@ def test_reverse_engineered_temperature_sources_and_diagnostics():
 def test_confirmed_humidity_and_defrost_parameter_metadata():
     main, _display = _load_static_maps()
 
-    assert main["1388"]["name"] == "Kühl-Mindesttemperatur über Taupunkt"
+    assert main["1388"]["name"] == "Taupunktabstand für den Kühlwassersollwert"
     assert main["1388"]["type"] == "TEMP1"
     assert main["1388"]["unit"] == "K"
     assert main["1388"]["default"] == "2.0 K"
 
-    assert main["1389"]["name"] == "Raum-/T04-ΔT-Schaltschwelle"
+    assert main["1389"]["name"] == "Raum-/Außentemperaturdifferenz für Kühlstopp"
     assert main["1389"]["type"] == "TEMP1"
     assert main["1389"]["temperature_source"] == "local_t04"
-    assert "1,0-K-Hysterese" in main["1389"]["description"]
+    assert "minus 1 K" in main["1389"]["description"]
 
     assert main["1402"]["block"] == "D"
     assert main["1402"]["code"] == "D100"
@@ -298,9 +297,9 @@ def test_every_normal_register_write_uses_central_validation():
     direct_write = after_send_write.split("    def send_write_frame(", 1)[1].split("\n    def ", 1)[0]
     timer_write = source.split("    def send_timer_values(", 1)[1].split("\n    def ", 1)[0]
 
-    validation = "validate_register_write_value(int(value), self.regmap.get(addr))"
+    validation = "validate_register_write_value(int(value), info)"
     assert validation in send_write
-    assert send_write.index(validation) < send_write.index("_queue_display_param_user_write_from_normal")
+    assert send_write.index(validation) < send_write.index("_send_validated_register_write")
     assert "self.send_register_write(addr, value" in direct_write
     assert ".enqueue_write(" not in direct_write
     assert "validate_register_write_value(int(value), self.regmap.get(int(addr)))" in timer_write

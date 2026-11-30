@@ -34,6 +34,7 @@ class CsvLoggerController(QObject):
         self.local_request = None
         self.cloud_request = None
         self.snapshot = {}
+        self.local_received = set()
         self.interval_timer = QTimer(self)
         self.interval_timer.timeout.connect(self.begin_cycle)
         self.timeout_timer = QTimer(self)
@@ -143,6 +144,7 @@ class CsvLoggerController(QObject):
         self.started_at = time.monotonic()
         self.started_wall = time.time()
         self.snapshot = {}
+        self.local_received.clear()
         self.status = "Snapshot wird gelesen"
         self.timeout_timer.start(60000 if self.source == "cloud" else 15000)
         try:
@@ -188,10 +190,11 @@ class CsvLoggerController(QObject):
             return
         for register in registers:
             if register.reg in LIVE_REGISTERS and register.timestamp >= self.started_wall and getattr(register, "value_source", "local") != "cloud":
+                self.local_received.add(register.reg)
                 value = local_engineering_value(register, self.owner.regmap)
                 if csv_number(value) != "":
                     self.snapshot[register.reg] = value
-        if len(self.snapshot) == 90:
+        if len(self.local_received) == len(LIVE_REGISTERS):
             self._finish_cycle()
         else:
             self.status = f"Teilantwort: {len(self.snapshot)}/90 Werte · warte auf Timeout"
@@ -222,7 +225,7 @@ class CsvLoggerController(QObject):
         self.status = f"{count}/90 Werte" + (f" · {error}" if error else "")
         if count and not error:
             self.last_success = timestamp
-        if error or (self.source != "cloud" and count < 90):
+        if error or (self.source != "cloud" and len(self.local_received) < len(LIVE_REGISTERS)):
             self.owner._log(f"CSV Logger: Snapshot teilweise, {count}/90 Werte" + (f" ({error})" if error else ""))
         else:
             self.owner._log(f"CSV Logger: Datensatz {self.writer.rows_written} geschrieben", level=7)

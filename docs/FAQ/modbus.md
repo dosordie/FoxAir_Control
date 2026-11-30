@@ -96,3 +96,32 @@ Zuerst prüfen:
 
 Wenn keine Antwort kommt, kann testweise **A/B getauscht** werden. Unterschiedliche Hersteller bezeichnen RS485 A und B teilweise gegensätzlich.
 
+
+## RS485-Gateway über LAN mit FoxAir Control Desktop
+
+In den Verbindungseinstellungen von **Modbus Standart** schaltet die Checkbox
+**Modbus TCP** zwischen zwei Gateway-Betriebsarten um. Für Modbus TCP ist Port
+502 voreingestellt. Host, Port und Unit-ID lassen sich je Profil speichern.
+Am externen Benutzer-Modbus ist Unit 1 üblich.
+
+| Gateway-Modus | FoxAir Control Desktop | Home Assistant |
+| --- | --- | --- |
+| Modbus TCP ↔ RTU | **Modbus TCP** aktiviert, MBAP über LAN | `type: tcp` |
+| Transparent / None | **Modbus TCP** deaktiviert, RTU über TCP/IP | `type: rtuovertcp` |
+
+Das Logfenster gibt bei erkennbarer Telegrammstruktur einen Hinweis auf den
+passenden Gateway-Modus. Zwei unabhängige Abfrager können sich auf demselben
+RS485-Bus stören. Für dauerhaften gleichzeitigen Betrieb sind dokumentierte
+Mehrmaster- oder Caching-Funktionen des Gateways relevant.
+[Issue #211](https://github.com/dosordie/FoxAir_Control/issues/211) · [Waveshare](https://www.waveshare.com/wiki/RS485_TO_ETH_(C)) · [Home Assistant](https://www.home-assistant.io/integrations/modbus)
+
+Unter **Programm-Einstellungen → Allgemein → Auto-Poll** lässt sich die
+zyklische Abfrage einschalten und das Intervall von 5 bis 3600 Sekunden
+einstellen. Der aktive Bus fragt je Zyklus zuerst 2001–2090 und nach der
+Antwort oder dem Timeout 2091–2180 ab. Das gilt für Standard-Modbus (RTU und
+natives Modbus TCP), Warmlink LTE und Display-Modbus. Während eines
+Init-Laufs oder einer offenen Abfrage mit 90 Registern wartet der Poller.
+
+**Modbus Warmlink LTE** verwendet sein eigenes Verbindungsprofil. Alte
+Host-/Port- und COM-Einstellungen werden beim Einlesen übernommen. Automatische
+LTE-Abfragen und der Init-Lauf verwenden die Mainboard-Adresse `0x63`.

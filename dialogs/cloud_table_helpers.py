@@ -6,6 +6,8 @@ from typing import Any, Callable, Optional
 
 from cloud.device_metadata import mask_identifier
 from cloud.metadata import resolve_cloud_range
+from cloud.register_resolver import current_register_definitions
+from cloud.warmlink_value_translator import translate_cloud_value
 
 from cloud.warmlink_codes import (
     cloud_hint,
@@ -84,13 +86,20 @@ def data_table_values(row: dict[str, Any], mapping_status: str = "") -> tuple[li
     hint = cloud_hint(code)
     bounds = resolve_cloud_range(code, hint, row)
     reg = cloud_modbus_register(code)
-    mapping = str(reg) if reg is not None else str(hint.get("confidence") or "")
+    mapping = str(reg) if reg is not None else str(hint.get("reported_address") or hint.get("confidence") or "")
+    if field_register := hint.get("field_register"):
+        suffix = hint.get("byte_field") or f"Bit {hint['bit']}"
+        mapping = f"{field_register} / {suffix}"
+    definition = current_register_definitions().get(str(reg), {})
+    value = row.get("value", "")
+    if hint.get("field_register") or definition.get("availability"):
+        value = translate_cloud_value(code, value, definition, hint, row).display
     status = "veraltet" if row.get("stale") else ("OK" if row.get("supported") else
         "leer (erneut abfragbar)" if row.get("retry_when_empty") else "leer/unsupported")
     vals = [
         code,
         code_display_name(code),
-        row.get("value", ""),
+        value,
         row.get("dataType") or hint.get("dataType") or hint.get("cloud_dataType", ""),
         bounds.minimum,
         bounds.maximum,

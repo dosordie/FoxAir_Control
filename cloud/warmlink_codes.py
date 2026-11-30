@@ -3342,6 +3342,92 @@ for _reg, _code in M_TIMER_CODES.items():
                 "conflict with observed temperatures; never clamp existing values.",
     }
 
+
+# Reviewed addresses from the iOS 3.5.0 metadata audit (#212) and the
+# GL/BL V3.5 MAIN audit (#214). These are read mappings, not write grants.
+_V35_MAIN_READS = {
+    "DP1": (1387, "DP1", "ENUM", 0, 2),
+    "DP2": (1388, "DP2", "TEMP", -10, 10),
+    "DP3": (1389, "DP3", "TEMP", 4, 25),
+    "G06": (1429, "G06", "ENUM", 0, 1),
+    "H51": (1463, "H101", None, None, None),
+    "R80": (1464, "R80", "TEMP", 2, 60),
+    "R81": (1465, "R81", "DIGI1", 0, 250),
+    "Z22": (1466, "Z22", "TEMP", 20, 80),
+    "P17": (1476, "P17", "DIGI1", 5, 60),
+    "R84": (1491, "R84", "ENUM", 0, 1),
+    "DP4": (2178, "DP4", "TEMP", None, None),
+    "DP5": (2179, "DP5", "TEMP", None, None),
+    "DP6": (2180, "DP6", "TEMP", None, None),
+    "Zone 1 Room Temp": (2160, "", None, None, None),
+    "Zone 2 Mixing Temp": (2161, "", None, None, None),
+    "Zone 2 Room Temp": (2162, "", None, None, None),
+    "Zone 2 Mixing Valve": (2163, "", None, None, None),
+    "H99": (1046, "H37", None, None, None),
+}
+for _code, (_addr, _local_code, _type, _min, _max) in _V35_MAIN_READS.items():
+    WARMLINK_CLOUD_CODE_HINTS[_code] = {
+        "modbus_register": _addr, "local_code": _local_code,
+        "confidence": "confirmed", "write_allowed": False, "app_known": True,
+        "mapping_evidence": "WarmLink iOS 3.5.0 / #212 and MAIN GL/BL V3.5 / #214",
+        **({"cloud_dataType": _type} if _type is not None else {}),
+        **({"rangeStart": _min, "rangeEnd": _max} if _min is not None else {}),
+    }
+
+_V35_BYTE_FIELDS = {
+    "Z23": (1467, "low", "ENUM", 0, 2), "Z24": (1467, "high", "ENUM", None, None),
+    "P18": (1481, "low", "ENUM", 0, 1), "Z25": (1481, "high", "ENUM", 0, 1),
+    "A46": (1486, "low", "ENUM", 0, 1), "A47": (1486, "high", "ENUM", 0, 1),
+    "H54": (1492, "low", "DIGI1", 0, 1), "R85": (1492, "high", "DIGI5", 0, 10),
+}
+for _code, (_addr, _position, _type, _min, _max) in _V35_BYTE_FIELDS.items():
+    WARMLINK_CLOUD_CODE_HINTS[_code] = {
+        "field_register": _addr, "byte_field": _position, "cloud_dataType": _type,
+        "confidence": "confirmed-field", "write_allowed": False, "app_known": True,
+        **({"rangeStart": _min, "rangeEnd": _max} if _min is not None else {}),
+    }
+
+for _code, (_addr, _bit) in {
+    "O25": (2018, 0), "O26": (2018, 10),
+    "O01": (2019, 0), "O03": (2019, 2), "O05": (2019, 4), "O06": (2019, 5),
+    "O07": (2019, 6), "O08": (2019, 7), "O09": (2019, 8), "O10": (2019, 9),
+    "O11": (2019, 10), "O12": (2019, 11), "O13": (2019, 12),
+    "O21": (2019, 13), "O22": (2019, 14), "O23": (2019, 15),
+    "S01": (2034, 0), "S02": (2034, 1), "S03": (2034, 2), "S04": (2034, 3),
+    "S05": (2034, 4), "S06": (2034, 5), "S07": (2034, 6), "S10": (2034, 9),
+    "Zone1 Switch": (2034, 10), "Zone2 Switch": (2034, 11),
+}.items():
+    _ios = WARMLINK_CLOUD_CODE_HINTS.get(_code, {})
+    WARMLINK_CLOUD_CODE_HINTS[_code] = {
+        **{key: _ios[key] for key in ("source", "app_version", "query_candidate") if key in _ios},
+        "field_register": _addr, "bit": _bit,
+        "confidence": "confirmed-field", "write_allowed": False, "app_known": True,
+    }
+
+for _code, (_addr, _type, _note) in {
+    "H37": (1048, None, "Cloud iOS 3.5.0 meldet 1048. Lokales H37=1046 ist separat live bestätigt."),
+    "2150": (2150, "DIGI1", "Reservierter Statusslot ohne bestätigten fachlichen Export."),
+    "T99": (2169, "DIGI1", "Kein regulärer PID-Frequenzexport nachgewiesen."),
+    "T55": (2068, "TEMP", "HYD61:2045 passthrough bei H30=3. Cloud TEMP belegt keine physische Einheit oder lokale Skalierung."),
+    "O04": (2019, None, "2019 Bit 3 hat in V3.5 keinen belegten Ausgang."),
+    "O27": (2018, None, "HYD61-Rückmeldung; Reihenfolge der Bits 1/2 für O27/O28 offen."),
+    "O28": (2018, None, "HYD61-Rückmeldung; Reihenfolge der Bits 1/2 für O27/O28 offen."),
+    "S11": (2034, None, "Kandidat für HYD61 Bit 14, Zuordnung und Polarität offen."),
+}.items():
+    WARMLINK_CLOUD_CODE_HINTS[_code] = {
+        **(ios308_code_metadata("T55") if _code == "T55" else {}),
+        "reported_address": _addr, "confidence": "unknown", "mapping_intentionally_absent": True,
+        "write_allowed": False, "app_known": True, "note": _note,
+        **({"ignore_live_unit": True} if _code in {"2150", "T99", "T55"} else {}),
+        **({"cloud_dataType": _type} if _type is not None else {}),
+    }
+for _key in ("rangeStart", "rangeEnd"):
+    WARMLINK_CLOUD_CODE_HINTS["Z08"].pop(_key, None)
+WARMLINK_CLOUD_CODE_HINTS["Z08"]["range_note"] = (
+    "Statische TEMP-Grenzen widersprechen dem MAIN-Stellwert in ganzen Prozentpunkten (0 Automatik, 1–100 manuell)."
+)
+
+
 def cloud_hint(code: str) -> dict[str, object]:
     return WARMLINK_CLOUD_CODE_HINTS.get(code, {})
 
@@ -3385,6 +3471,9 @@ WARMLINK_644_DISCOVERY_CODES: list[str] = list(dict.fromkeys([
     *known_644_codes(cloud_spelling=True),
     *WARMLINK_305_CURVE_CODES,
     *WARMLINK_305_SG_CODES,
+    *_V35_MAIN_READS,
+    *_V35_BYTE_FIELDS,
+    "H37", "2150", "T99", "O25", "O26", "O27", "O28", "Zone1 Switch", "Zone2 Switch", "S11",
 ]))
 
 
@@ -3400,7 +3489,14 @@ def code_modbus_register(code: str) -> int | None:
 
 
 def code_name(code: str) -> str:
-    return str(merged_cloud_metadata(code).get("name") or merged_cloud_metadata(code).get("app_label_644") or code)
+    from cloud.register_resolver import current_register_definitions, resolve_cloud_field
+
+    info = merged_cloud_metadata(code)
+    if int(info.get("modbus_register") or 0) in (1122, 1123) or code in _V35_MAIN_READS:
+        definition = current_register_definitions().get(str(info["modbus_register"]), {})
+    else:
+        definition = resolve_cloud_field(code, info)
+    return str(definition.get("name") or info.get("name") or info.get("app_label_644") or code)
 
 
 def code_display_name(code: str) -> str:

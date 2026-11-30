@@ -392,7 +392,7 @@ def test_existing_combined_dialog_keeps_all_tabs_during_cloud_change(window, mon
     monkeypatch.setattr(window, "send_read_request", lambda *a, **kw: pytest.fail("No local Cloud reads"))
     combined.connection_changed()
     combined.tabs.setCurrentIndex(6)
-    assert combined.tabs.count() == 7
+    assert combined.tabs.count() == 10
     combined.send_values()
     assert "unvollständig" in combined.status_label.text()
     assert window.silent_timer_dialog is None
@@ -426,7 +426,7 @@ def _onoff_cloud(window, monkeypatch):
     requests = capture(window, monkeypatch)
     window.open_onoff_timer_editor()
     dialog = window.onoff_timer_dialog
-    assert dialog is not None and dialog.tabs.count() == 7
+    assert dialog is not None and dialog.tabs.count() == 10
     dialog.initial_read_timer.stop()
     dialog.read_from_wp()
     request = requests[-1]
@@ -442,13 +442,13 @@ def _onoff_cloud(window, monkeypatch):
     return dialog, requests
 
 
-def test_wp_onoff_cloud_opens_original_combined_seven_tabs_and_autoloads(window, monkeypatch):
+def test_wp_onoff_cloud_opens_combined_ten_tabs_and_autoloads(window, monkeypatch):
     requests = capture(window, monkeypatch)
     window.open_onoff_timer_editor()
     dialog = window.onoff_timer_dialog
     assert dialog is not None and dialog.isVisible() and window.silent_timer_dialog is None
-    assert [dialog.tabs.tabText(i) for i in range(7)] == [
-        "Timer 1", "Timer 2", "Timer 3", "Timer 4", "Timer 5", "Timer 6", "Silentmodus"
+    assert [dialog.tabs.tabText(i) for i in range(10)] == [
+        "Timer 1", "Timer 2", "Timer 3", "Timer 4", "Timer 5", "Timer 6", "Silentmodus", "Zirkulation 1", "Zirkulation 2", "Zirkulation 3"
     ]
     QTest.qWait(300)
     assert len(requests) == 1
@@ -517,7 +517,7 @@ def test_wp_onoff_cloud_silent_tab_remains_inside_combined_dialog(window, monkey
         ("write", "device", (("TimerMuteOnHour", "11"),)),
         ("readback", "device", ["TimerMuteOnHour"])
     ]
-    assert dialog.tabs.count() == 7 and not dialog._cloud_dirty
+    assert dialog.tabs.count() == 10 and not dialog._cloud_dirty
     dialog.close()
 
 
@@ -589,3 +589,20 @@ def test_wp_onoff_batch_keeps_kg_masks_after_time_readback(command_api):
         ("write", "device", (commands[0],)),
         ("readback", "device", ["KG13~KG28"]),
     ]
+
+
+def test_circulation_tabs_do_not_offer_cloud_writes(window, monkeypatch):
+    dialog, requests = _onoff_cloud(window, monkeypatch)
+    before = len(requests)
+    for index in (7, 8, 9):
+        dialog.tabs.setCurrentIndex(index)
+        assert not dialog.load_btn.isEnabled()
+        assert not dialog.read_btn.isEnabled()
+        assert not dialog.send_btn.isEnabled()
+        assert not dialog.send_all_btn.isEnabled()
+        assert not dialog._active_cloud_registers()
+    assert len(requests) == before
+    dialog.tabs.setCurrentIndex(0)
+    assert dialog.read_btn.isEnabled()
+    assert dialog._active_cloud_registers()
+    dialog.close()

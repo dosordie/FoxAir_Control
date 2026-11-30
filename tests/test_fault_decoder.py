@@ -28,7 +28,7 @@ def test_fault_register_definitions_include_reconstructed_dwin_texts():
     )
     assert regmap.get(2089).bit_map[7] == "P03a – Pufferspeicher-Temperatursensorfehler"
     assert regmap.get(2090).bit_map[14] == "E08c – Kommunikationsfehler Hydraulikmodul"
-    assert regmap.get(2019).bit_map[10] == "011 Alarm-Ausgang (0=AUS/1=EIN)"
+    assert regmap.get(2019).bit_map[10] == "O11 Alarm-Ausgang"
 
 
 def test_protection_limit_status_register_uses_generic_bitfield_decoder():

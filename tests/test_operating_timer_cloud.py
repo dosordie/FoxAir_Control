@@ -77,7 +77,7 @@ def test_all_45_explicit_schema_routes_and_grants_have_honest_evidence(reg, code
 
 
 def test_unknown_codes_are_not_promoted_and_audit_preserves_derived_status():
-    for code in ('M7 Start', 'M1_2 Enable', 'W1 Start', 'DP1'):
+    for code in ('M7 Start', 'M1_2 Enable', 'W1 Start', 'T99'):
         assert resolve_cloud_register(code, cloud_hint(code)) is None
         with pytest.raises(ValueError): validate_cloud_commands([(code, '1')])
     wrong = {**cloud_hint('M1 Start'), 'modbus_register': 1282}

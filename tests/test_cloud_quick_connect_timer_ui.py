@@ -224,15 +224,15 @@ def test_quick_disconnect_keeps_local_transport_and_timing_display(window, monke
     assert window.cloud_timing_state.phase == "IDLE"
 
 
-def test_combined_timer_has_seven_tabs_and_no_removed_inputs(window, monkeypatch):
+def test_combined_timer_has_ten_tabs_and_no_removed_inputs(window, monkeypatch):
     dialog = open_local(window, monkeypatch)
-    assert dialog.tabs.count() == 7
+    assert dialog.tabs.count() == 10
     assert not hasattr(dialog, "timer_delay_ms") and not hasattr(dialog, "auto_update_cb")
     assert all("day_raw" not in field for field in dialog.fields.values())
     assert not hasattr(dialog, "_day_raw_changed") and not hasattr(dialog, "_day_controls_changed")
     assert not any("Pause zwischen" in w.text() or "Raw:" in w.text() for w in dialog.findChildren(QLabel))
     assert not any(w.text() == "live aktualisieren" for w in dialog.findChildren(QCheckBox))
-    assert len(dialog.findChildren(QSpinBox)) == 28  # 6 * 4 times + Silent's 4.
+    assert len(dialog.findChildren(QSpinBox)) == 40  # 9 * 4 times + Silent's 4.
     dialog.close()
 
 

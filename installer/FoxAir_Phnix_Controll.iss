@@ -1,6 +1,6 @@
 #define MyAppName "FoxAir / Phnix Controll"
 #define MyAppExeName "FoxAir_Phnix_Controll.exe"
-#define MyAppVersion "0.4.1"
+#define MyAppVersion "0.5.0"
 #define MyAppPublisher "DosOrDie"
 
 [Setup]

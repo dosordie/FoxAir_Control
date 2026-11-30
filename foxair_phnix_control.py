@@ -39,6 +39,7 @@ from ui.theme import (
 from dialogs.cloud_dialog import WarmLinkCloudDialog
 from dialogs.backup_restore_dialog import BackupRestoreDialog
 from dialogs.parameter_settings_dialog import ParameterSettingsDialog
+from core.modbus_tcp import MODBUS_TCP, ModbusTcpSession, encode_adu, framing_hint
 from core.register_value_sources import register_value_sources
 from core.control_transport import (
     ControlContext, ControlCapability, LOCAL_TRANSPORTS, TRANSPORT_NAMES,
@@ -66,6 +67,10 @@ from core.sg_ready import SG_LOCAL_WRITE_INTERVAL_MS
 from core.at_compensation import (
     AT_LIVE_REGISTERS,
     AT_CLOUD_READ_CODES,
+    AT_ZONE2_CLOUD_CODES, AT_ZONE2_CLOUD_POINTS, AT_ZONE2_LIVE_REGISTERS,
+    AT_ZONE2_MAX, AT_ZONE2_MIN, AT_ZONE2_MODE, AT_ZONE2_OFFSET, AT_ZONE2_OUTDOOR,
+    AT_ZONE2_READ_BLOCKS, AT_ZONE2_SEVEN_POINT_REGISTERS, AT_ZONE2_SLOPE, AT_ZONE2_TARGET,
+    AT_ZONE2_WRITE_BACKENDS,
     AT_MODE_VALUES,
     AT_READ_BLOCKS,
     AT_SEVEN_POINT_REGISTERS,
@@ -97,7 +102,7 @@ from cloud.cloud_write_helpers import (
 )
 from workers.warmlink_cloud_worker import WarmLinkCloudCommandWorker, WarmLinkCloudReadWorker
 
-from PySide6.QtCore import QObject, Qt, QThread, Signal, Slot, QTimer, QSize
+from PySide6.QtCore import QObject, Qt, QThread, Signal, Slot, QTimer, QSize, QSignalBlocker
 from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPixmap, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -178,13 +183,17 @@ from core.foxair_phnix_core import (
     numeric_value_by_type,
     format_value_by_type,
     format_bitfield_details,
+    format_register_value,
+    replace_word_byte,
     s16,
+    update_register_byte,
+    validate_byte_field,
     validate_register_write_value,
 )
 
 
-APP_VERSION = "0.4.1"
-BUILD_DATE = "2026-11-08"
+APP_VERSION = "0.5.0"
+BUILD_DATE = "2026-11-30"
 APP_EDITION = "PUBLIC"
 APP_TITLE = f"FoxAir / Phnix Control V{APP_VERSION}{' PRIVATE' if APP_EDITION.upper() == 'PRIVATE' else ''} - by DosOrDie"
 
@@ -598,6 +607,7 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
     tx_chunk = Signal(bytes)
     read_sent = Signal(int, int, int)
     read_failed = Signal(int, int, int, str)
+    modbus_tcp_failed = Signal(object, str)
     tx_blocked_attempt = Signal(str, int, int, int)
     identity_event = Signal(str, str, object)
 
@@ -609,6 +619,8 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
         self.backend_label = backend_label
         self.write_single = bool(write_single)
         self.transport = str(transport or "tcp")
+        self.modbus_tcp = ModbusTcpSession() if self.transport == MODBUS_TCP else None
+        self._framing_hint = ""
         self.serial_port = str(serial_port or "COM3")
         self.baudrate = int(baudrate)
         self.parity = str(parity or "N")
@@ -676,6 +688,13 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
                         self.log.emit(f"SERIAL RX Rohdaten: {len(chunk)} Byte, HEX={hexdump(chunk, -1)}")
                     self.rx_after_last_send = True
                     self.rx_timeout_logged = False
+                    if self.modbus_tcp is not None:
+                        for request, frame, error in self.modbus_tcp.receive(chunk):
+                            if error:
+                                self._modbus_tcp_failed(request, error)
+                            else:
+                                self.frame_decoded.emit(frame)
+                        continue
                     parsed_frames = self._parse_rx_chunk(chunk)
 
                     self._discard_stale_rx_restbuffer()
@@ -706,6 +725,11 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
         """Append one transport chunk, parse all frames and report the real tail."""
         self.buf.extend(chunk)
         before_parse_len = len(self.buf)
+        if self.transport == "tcp" and self.write_single and not self.identity_service_active:
+            hint = framing_hint(self.buf, native_tcp=False)
+            if hint and hint != self._framing_hint and not hint.startswith("Hinweis: FC03-Daten"):
+                self._framing_hint = hint
+                self.log.emit(hint)
         parsed_frames = find_frames(self.buf, max_len=512)
         after_parse_len = len(self.buf)
         if self.identity_service_active:
@@ -757,6 +781,11 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
         if time.monotonic() - self.rx_restbuffer_since_monotonic < 3.0:
             return
         rest = bytes(self.buf)
+        if self.transport == "tcp" and self.write_single and not self.identity_service_active:
+            hint = framing_hint(rest, native_tcp=False)
+            if hint and hint != self._framing_hint:
+                self._framing_hint = hint
+                self.log.emit(hint)
         self.buf.clear()
         self.rx_restbuffer_since_monotonic = 0.0
         if self.identity_service_active:
@@ -773,9 +802,12 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
         if self.client:
             self.client.close()
 
-    def enqueue_write(self, addr: int, value: int, slave_addr: int = DEFAULT_BUS_ADDR, post_delay_ms: int = 0, write_single: Optional[bool] = None):
+    def enqueue_write(self, addr: int, value: int, slave_addr: int = DEFAULT_BUS_ADDR, post_delay_ms: int = 0, write_single: Optional[bool] = None, *, request_context=None):
         use_single = self.write_single if write_single is None else bool(write_single)
-        if not self._enqueue_io(("write", slave_addr, addr, value, post_delay_ms, use_single)):
+        entry = ("write", slave_addr, addr, value, post_delay_ms, use_single)
+        if request_context is not None:
+            entry += (None, request_context)
+        if not self._enqueue_io(entry):
             return False
         delay_text = f", danach Pause {post_delay_ms} ms" if post_delay_ms > 0 else ""
         self.log.emit(
@@ -799,8 +831,11 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
             f"{preview_vals}{more}"
         )
 
-    def enqueue_read(self, addr: int, quantity: int = 1, slave_addr: int = DEFAULT_BUS_ADDR, post_delay_ms: int = 0, *, identity_token=None):
-        if not self._enqueue_io(("read", slave_addr, addr, quantity, post_delay_ms, False), identity_token):
+    def enqueue_read(self, addr: int, quantity: int = 1, slave_addr: int = DEFAULT_BUS_ADDR, post_delay_ms: int = 0, *, identity_token=None, request_context=None):
+        entry = ("read", slave_addr, addr, quantity, post_delay_ms, False)
+        if request_context is not None:
+            entry += (None, request_context)
+        if not self._enqueue_io(entry, identity_token):
             return False
         if identity_token is not None:
             return True
@@ -810,9 +845,26 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
             f"addr={addr} / 0x{addr:04X}, anzahl={quantity}{delay_text}"
         )
 
+    def begin_identity_service(self, guard):
+        if self.modbus_tcp is not None:
+            return None
+        return super().begin_identity_service(guard)
+
+    def _modbus_tcp_failed(self, request, error):
+        self.log.emit(f"Modbus TCP Unit {request.unit}, Register {request.address}: {error}")
+        if request.context is not None:
+            self.modbus_tcp_failed.emit(request.context, error)
+
     def _flush_write_queue(self):
         while self.running:
             now = time.monotonic()
+            if self.modbus_tcp is not None:
+                if timed_out := self.modbus_tcp.expire(now):
+                    self._modbus_tcp_failed(timed_out, "Antwort-Timeout.")
+                    if self.modbus_tcp.buffer:
+                        raise ValueError("Modbus TCP: Timeout mit unvollständigem Telegramm.")
+                if self.modbus_tcp.pending is not None:
+                    return
             if self.next_write_monotonic > now:
                 return
 
@@ -878,12 +930,21 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
                     self.log.emit("Firmware-Capture aktiv – Senden gesperrt.")
                     self.tx_blocked_attempt.emit(kind, int(slave_addr), int(addr), len(frame))
                     continue
+                if self.modbus_tcp is not None:
+                    if identity_token is not None:
+                        raise ValueError("Der Identity-Service benötigt einen RTU-Bus.")
+                    context = entry[7] if len(entry) == 8 else None
+                    frame = self.modbus_tcp.send(frame, now, context)
+                    action = f"Modbus TCP {kind.upper()}: Unit {slave_addr}, Register {addr}, TX={hexdump(frame, -1)}"
                 if identity_token is not None:
                     if not self._identity_before_send(identity_token, kind):
                         continue
                 else:
                     self.tx_chunk.emit(frame)
                 self.client.send(frame)
+                if self.modbus_tcp is not None and context is not None:
+                    context["time"] = time.time()
+                    context["tcp_queued"] = False
                 if identity_token is not None:
                     self.identity_event.emit(identity_token, "sent", kind)
                     action = f"Identity-Service: {kind} gesendet (Rohdaten geschützt)."
@@ -901,6 +962,14 @@ class ReaderWorker(DeviceIdentityIOMixin, QObject):
                 if identity_token is not None:
                     self.identity_event.emit(identity_token, "error", None)
                     continue
+                if self.modbus_tcp is not None:
+                    request = self.modbus_tcp.pending
+                    self.modbus_tcp.pending = None
+                    if request is not None:
+                        self._modbus_tcp_failed(request, str(exc))
+                    elif len(entry) == 8:
+                        self.modbus_tcp_failed.emit(entry[7], str(exc))
+                    raise
                 self.error.emit(str(exc))
                 if kind == "read":
                     self.read_failed.emit(int(addr), int(value_or_quantity), int(slave_addr), str(exc))
@@ -934,7 +1003,10 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
       pro Byte: Bit7 aktiv, Bit0..6 Mo..So
       Low-Byte = erster Timer im Paar, High-Byte = zweiter Timer im Paar
     """
-    TIMER_REGS = set(range(1256, 1271)) | set(range(1244, 1250))
+    CIRCULATION_REGS = frozenset(range(1326, 1334))
+    CIRCULATION_MASKS = (1332, 1333)
+    CIRCULATION_BACKENDS = ("standard_modbus", "warmlink_raw")
+    TIMER_REGS = set(range(1256, 1271)) | set(range(1244, 1250)) | CIRCULATION_REGS
     DAY_BITS = TimerEditorDialog.DAY_BITS
     ACTIVE_BIT = TimerEditorDialog.ACTIVE_BIT
     LOCAL_WRITE_DELAY_MS = 1200
@@ -947,12 +1019,13 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         self._timer_read_sequence_active = False
         self._timer_read_sequence_step = ""
         self._local_baseline = {}
+        self._circulation_read_at = None
         self._local_dirty = set()
         self._local_dirty_days = set()
         self._cloud_baseline = {}
         self._cloud_dirty = set()
         self._cloud_pending = {}
-        self.setWindowTitle("WP Ein/Aus / Silentmodus Timer")
+        self.setWindowTitle("WP Ein/Aus / Silentmodus / Zirkulation")
         self.setMinimumWidth(650)
         self.setMinimumHeight(540)
         self._build_ui()
@@ -962,9 +1035,13 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         self._update_cloud_actions()
 
     def _time_reg(self, timer_no: int, stop: bool = False) -> int:
+        if timer_no >= 7:
+            return 1326 + (timer_no - 7) * 2 + int(stop)
         return 1256 + (timer_no - 1) * 2 + (1 if stop else 0)
 
     def _mask_reg(self, timer_no: int) -> int:
+        if timer_no >= 7:
+            return 1332 + (timer_no - 7) // 2
         return 1268 + ((timer_no - 1) // 2)
 
     def _uses_high_byte(self, timer_no: int) -> bool:
@@ -972,7 +1049,7 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        hint = QLabel("WP Ein/Aus Timer: 6 Timer mit Start/Stop, Aktiv und Tagen Mo-So. Silentmodus Timer ist als eigene Registerkarte enthalten.")
+        hint = QLabel("WP Ein/Aus: 6 Timer mit Start/Stop, Aktiv und Tagen Mo-So. Dazu Silentmodus und 3 lokale Zirkulationszeitfenster.")
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
@@ -990,6 +1067,8 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         for timer_no in range(1, 7):
             self._add_timer_tab(timer_no)
         self._add_silent_tab()
+        for timer_no in range(7, 10):
+            self._add_timer_tab(timer_no)
 
         buttons = QHBoxLayout()
         self.load_btn = QPushButton("Aus Live-Werten laden")
@@ -1023,7 +1102,7 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         start_min = QSpinBox(); start_min.setRange(0, 59)
         start_layout = QHBoxLayout(); start_layout.addWidget(start_hour); start_layout.addWidget(QLabel(":")); start_layout.addWidget(start_min); start_layout.addStretch(1)
 
-        stop_hour = QSpinBox(); stop_hour.setRange(0, 23)
+        stop_hour = QSpinBox(); stop_hour.setRange(0, 24 if timer_no >= 7 else 23)
         stop_min = QSpinBox(); stop_min.setRange(0, 59)
         stop_layout = QHBoxLayout(); stop_layout.addWidget(stop_hour); stop_layout.addWidget(QLabel(":")); stop_layout.addWidget(stop_min); stop_layout.addStretch(1)
 
@@ -1035,7 +1114,10 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         day_layout.addLayout(day_top)
         checks = []
         day_bits_layout = QHBoxLayout()
-        for label, bit in self.DAY_BITS:
+        days = self.DAY_BITS if timer_no < 7 else tuple(
+            (f"Tag {(index + 1) % 7}", 1 << index) for index in range(7)
+        )
+        for label, bit in days:
             cb = QCheckBox(label)
             cb.setProperty("day_bit", bit)
             checks.append(cb)
@@ -1054,7 +1136,11 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
             "active_cb": active_cb, "day_checks": checks,
         }
         self.fields[timer_no] = fld
-        self.tabs.addTab(widget, f"Timer {timer_no}")
+        if timer_no >= 7:
+            hint = QLabel("WW-Zirkulation bei H40=1. Tagesnummern entsprechen der Geräteuhr.")
+            hint.setWordWrap(True)
+            form.addRow(hint)
+        self.tabs.addTab(widget, f"Timer {timer_no}" if timer_no < 7 else f"Zirkulation {timer_no - 6}")
 
     def _add_silent_tab(self):
         widget = QWidget()
@@ -1080,7 +1166,11 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         return self.tabs.currentIndex() == 6
 
     def _current_timer_no(self) -> int:
-        return max(1, min(6, self.tabs.currentIndex() + 1))
+        index = self.tabs.currentIndex()
+        return index if index > 6 else max(1, min(6, index + 1))
+
+    def _is_circulation_tab(self):
+        return self.tabs.currentIndex() > 6
 
     def _has_focus(self, *widgets: QWidget) -> bool:
         focus = QApplication.focusWidget()
@@ -1092,7 +1182,7 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         if not force and self._has_focus(hour_widget, min_widget):
             return
         hour, minute = decode_hhmm(raw)
-        hour_widget.setValue(max(0, min(23, hour)))
+        hour_widget.setValue(max(0, min(hour_widget.maximum(), hour)))
         min_widget.setValue(max(0, min(59, minute)))
 
     def _timer_day_byte_from_controls(self, timer_no: int) -> int:
@@ -1119,7 +1209,7 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
             raise ValueError(f"Partner-Byte von Register {reg} unbekannt; zuerst Timer lesen.")
         raw = self._local_baseline[reg]
         byte = self._timer_day_byte_from_controls(timer_no)
-        return ((raw & 0x00FF) | (byte << 8)) if self._uses_high_byte(timer_no) else ((raw & 0xFF00) | byte)
+        return replace_word_byte(raw, "high" if self._uses_high_byte(timer_no) else "low", byte)
 
     def _autoload_cloud(self):
         # Use the existing initial-read timer for either supported transport.
@@ -1149,7 +1239,7 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         local = self.main_window.control_transport() != "cloud"
         if local:
             self._local_baseline[reg_no] = raw
-            if reg_no not in (1268, 1269, 1270):
+            if reg_no not in (1268, 1269, 1270, *self.CIRCULATION_MASKS):
                 if force or self._cloud_value(reg_no) == raw:
                     self._local_dirty.discard(reg_no)
                 if reg_no in self._local_dirty:
@@ -1170,17 +1260,18 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
                     self.silent_stop_hour.setValue(max(0, min(23, raw)))
                 elif reg_no == 1249:
                     self.silent_stop_min.setValue(max(0, min(59, raw)))
-            elif 1256 <= reg_no <= 1267:
-                timer_no = ((reg_no - 1256) // 2) + 1
+            elif 1256 <= reg_no <= 1267 or 1326 <= reg_no <= 1331:
+                start, first = (1326, 7) if reg_no in self.CIRCULATION_REGS else (1256, 1)
+                timer_no = (reg_no - start) // 2 + first
                 fld = self.fields.get(timer_no)
                 if not fld:
                     return
-                if (reg_no - 1256) % 2 == 0:
+                if (reg_no - start) % 2 == 0:
                     self._set_time_widgets(fld["start_hour"], fld["start_min"], raw, force=force)
                 else:
                     self._set_time_widgets(fld["stop_hour"], fld["stop_min"], raw, force=force)
-            elif 1268 <= reg_no <= 1270:
-                first_timer = 1 + (reg_no - 1268) * 2
+            elif 1268 <= reg_no <= 1270 or reg_no in self.CIRCULATION_MASKS:
+                first_timer = 7 + (reg_no - 1332) * 2 if reg_no in self.CIRCULATION_MASKS else 1 + (reg_no - 1268) * 2
                 for timer_no in (first_timer, first_timer + 1):
                     fld = self.fields.get(timer_no)
                     if not fld:
@@ -1204,6 +1295,11 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         if timer_no is None:
             timer_no = self._current_timer_no()
         fld = self.fields[timer_no]
+        if timer_no >= 7:
+            title = f"Zirkulation Timer {timer_no - 6}"
+            return [(fld["start_reg"], self._cloud_value(fld["start_reg"]), f"{title} Start"),
+                    (fld["stop_reg"], self._cloud_value(fld["stop_reg"]), f"{title} Ende"),
+                    (fld["mask_reg"], self._local_mask_for_timer(timer_no), f"{title} Aktiv/Tage")]
         return [
             (fld["start_reg"], encode_hhmm(int(fld["start_hour"].value()), int(fld["start_min"].value())), f"WP Ein/Aus Timer {timer_no} Start"),
             (fld["stop_reg"], encode_hhmm(int(fld["stop_hour"].value()), int(fld["stop_min"].value())), f"WP Ein/Aus Timer {timer_no} Stop"),
@@ -1280,9 +1376,11 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         if self._programmatic:
             return
         if self.main_window.control_transport() == "cloud":
+            if register in self.CIRCULATION_REGS:
+                return
             self._cloud_edited(register)
             return
-        if register in (1268, 1269, 1270):
+        if register in (1268, 1269, 1270, *self.CIRCULATION_MASKS):
             baseline = self._local_baseline.get(register)
             if baseline is not None and self._timer_day_byte_from_controls(timer_no) == self._byte_from_pair_raw(timer_no, baseline):
                 self._local_dirty_days.discard(timer_no)
@@ -1299,10 +1397,13 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         if register in (1268, 1269, 1270):
             first = (register - 1268) * 2 + 1
             return self._pair_raw_from_controls(first)
-        timer_no = (register - 1256) // 2 + 1
+        timer_no = (register - 1326) // 2 + 7 if register in self.CIRCULATION_REGS else (register - 1256) // 2 + 1
         fld = self.fields[timer_no]
         pair = ("start_hour", "start_min") if register % 2 == 0 else ("stop_hour", "stop_min")
-        return encode_hhmm(fld[pair[0]].value(), fld[pair[1]].value())
+        hour, minute = fld[pair[0]].value(), fld[pair[1]].value()
+        if timer_no >= 7 and register % 2 and hour == 24:
+            return 0x1800 if minute == 0 else None
+        return encode_hhmm(hour, minute)
 
     def _cloud_edited(self, register):
         if self._programmatic or self.main_window.control_transport() != "cloud":
@@ -1343,6 +1444,7 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
 
     def _reset_cloud_source(self):
         self._local_baseline.clear()
+        self._circulation_read_at = None
         self._local_dirty.clear()
         self._local_dirty_days.clear()
         self._cloud_baseline.clear()
@@ -1364,6 +1466,8 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         self._update_cloud_actions()
 
     def _active_cloud_registers(self):
+        if self._is_circulation_tab():
+            return frozenset()
         if self._is_silent_tab():
             return frozenset(SILENT_TIMER_CODES)
         fld = self.fields[self._current_timer_no()]
@@ -1375,6 +1479,15 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         cloud = self.main_window.control_transport() == "cloud"
         self.load_btn.setText("Cloud neu laden" if cloud else "Aus Live-Werten laden")
         self.read_btn.setText("Cloud lesen" if cloud else "Timer von WP lesen")
+        if self._is_circulation_tab():
+            available = self.main_window.control_transport() in self.CIRCULATION_BACKENDS
+            self.load_btn.setEnabled(available)
+            self.read_btn.setEnabled(available)
+            self.send_btn.setEnabled(available)
+            self.send_all_btn.setEnabled(False)
+            return
+        self.load_btn.setEnabled(True)
+        self.read_btn.setEnabled(True)
         if not cloud:
             self.send_btn.setEnabled(True)
             self.send_all_btn.setEnabled(True)
@@ -1427,9 +1540,16 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
 
     TIMER_READ_LABEL_SILENT = "Silentmodus Timer 1244-1249"
     TIMER_READ_LABEL_ONOFF = "WP Ein/Aus Timer 1256-1270"
+    TIMER_READ_LABEL_CIRCULATION = "Zirkulation Timer 1326-1333"
     TIMER_READ_STEP_DELAY_MS = 600
 
     def read_from_wp(self):
+        if self._is_circulation_tab():
+            if self.main_window.control_transport() in self.CIRCULATION_BACKENDS:
+                self.status_label.setText("Lese Zirkulationszeiten …")
+                self.main_window.send_read_request(1326, 8, slave_addr=DEFAULT_BUS_ADDR,
+                                                   label=self.TIMER_READ_LABEL_CIRCULATION)
+            return
         if self.main_window.control_transport() == "cloud":
             self.read_cloud_snapshot()
             return
@@ -1457,6 +1577,10 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
         self.main_window.send_read_request(1256, 15, slave_addr=DEFAULT_BUS_ADDR, label=self.TIMER_READ_LABEL_ONOFF)
 
     def on_timer_read_response(self, label: str, start_addr: int, quantity: int):
+        if label == self.TIMER_READ_LABEL_CIRCULATION and (start_addr, quantity) == (1326, 8):
+            self._circulation_read_at = time.monotonic()
+            self.status_label.setText("Zirkulationszeiten gelesen.")
+            return
         if label == self.TIMER_READ_LABEL_SILENT and int(start_addr) == 1244 and int(quantity) == 6:
             if self._timer_read_sequence_active:
                 self.status_label.setText("Silentmodus Timer gelesen. Lese WP Ein/Aus Timer 1256-1270 ...")
@@ -1470,6 +1594,10 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
             self.status_label.setText("Timerwerte erfolgreich gelesen.")
 
     def show_timer_read_timeout(self, label: str, start_addr: int, quantity: int):
+        if label == self.TIMER_READ_LABEL_CIRCULATION:
+            self._circulation_read_at = None
+            self.status_label.setText("Zirkulationszeiten konnten nicht gelesen werden.")
+            return
         if label == self.TIMER_READ_LABEL_SILENT and int(start_addr) == 1244 and int(quantity) == 6:
             if self._timer_read_sequence_active:
                 self.status_label.setText("Silentmodus Timer Timeout. Lese WP Ein/Aus Timer 1256-1270 ...")
@@ -1483,6 +1611,23 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
             self.status_label.setText("WP Ein/Aus Timer Timeout. Vorhandene Live-Werte bleiben erhalten.")
 
     def send_values(self):
+        if self._is_circulation_tab():
+            if self.main_window.control_transport() not in self.CIRCULATION_BACKENDS:
+                return
+            if self._circulation_read_at is None or time.monotonic() - self._circulation_read_at > 60:
+                self.status_label.setText("Zirkulationszeiten vor dem Schreiben frisch lesen.")
+                return
+            try:
+                values = self.timer_values()
+                if any(value is None for _, value, _ in values):
+                    raise ValueError("Bei Stunde 24 muss die Minute 00 sein.")
+                accepted = self.main_window.send_timer_values(DEFAULT_BUS_ADDR, values, self.LOCAL_WRITE_DELAY_MS,
+                                                               title="Zirkulation Timer")
+                if accepted:
+                    self._circulation_read_at = None
+            except ValueError as exc:
+                QMessageBox.warning(self, "Ungültige Timer-Werte", str(exc))
+            return
         if self.main_window.control_transport() == "cloud":
             self._send_cloud_values(all_timers=False)
             return
@@ -1549,6 +1694,8 @@ class RegisterQuickWriteDialog(QDialog):
         self.main_window = main_window
         self.reg_no = int(reg_no)
         self.slave_addr = int(slave_addr)
+        info = self.main_window.regmap.get(self.reg_no)
+        self.byte_fields = (getattr(info, "metadata", None) or {}).get("byte_fields", {})
         self.value_map = self._value_map_for_register()
         self._programmatic = False
         self._last_raw: Optional[int] = None
@@ -1631,6 +1778,14 @@ class RegisterQuickWriteDialog(QDialog):
         form.addRow("aktueller Wert:", self.current_decoded_label)
         form.addRow("Cloud-Wert:", self.cloud_value_label)
 
+        if self.byte_fields:
+            self.byte_field_combo = QComboBox()
+            for position, field in self.byte_fields.items():
+                self.byte_field_combo.addItem(f"{field['code']} – {field['name']}", position)
+            self.byte_field_combo.currentIndexChanged.connect(self.write_value_edit.clear)
+            form.addRow("Bytefeld:", self.byte_field_combo)
+            self.write_value_edit.setPlaceholderText("Wert für das gewählte Feld")
+
         if self.value_map:
             self.value_combo = QComboBox()
             self.value_combo.addItem("Klartext auswählen ...", None)
@@ -1676,7 +1831,10 @@ class RegisterQuickWriteDialog(QDialog):
         connected = self.main_window.is_cloud_connected()
         cloud_only = self.main_window._is_cloud_only_register(self.reg_no)
         self.read_btn.setEnabled(not cloud_only)
-        self.write_btn.setEnabled(not cloud_only)
+        info = getattr(self.main_window.regmap.get(self.reg_no), "metadata", None) or {}
+        backends = info.get("write_backends")
+        self.write_btn.setEnabled(not cloud_only and info.get("write_allowed") is not False
+                                  and (not backends or self.main_window.current_backend_key() in backends))
         self.cloud_read_btn.setVisible(bool(connected and self.main_window.cloud_code_for_register(self.reg_no)))
         self.cloud_read_btn.setEnabled(getattr(self.main_window, "cloud_read_thread", None) is None)
         self.cloud_write_btn.setVisible(bool(
@@ -1786,17 +1944,17 @@ class RegisterQuickWriteDialog(QDialog):
                 return
             raw = int(value) & 0xFFFF
             info = self.main_window.regmap.get(self.reg_no)
-            decoded = format_value_by_type(raw, info.dtype if info else "RAW", info.value_map if info else None, info.bit_map if info else None)
+            decoded = format_register_value(raw, info)
         else:
             raw = int(reg.raw_value) & 0xFFFF
-            decoded = str(reg.display_value)
+            decoded = self.main_window._display_value_for_main_table(reg)
         self.current_raw_label.setText(f"{raw} / 0x{raw:04X} / signed={s16(raw)}")
         self.current_decoded_label.setText(decoded)
         if old_raw is not None and old_raw != raw:
             self._flash_value_labels()
         self._last_raw = raw
         self._select_combo_value(raw)
-        if not self.write_value_edit.text().strip() and not self.write_value_edit.hasFocus():
+        if not self.byte_fields and not self.write_value_edit.text().strip() and not self.write_value_edit.hasFocus():
             self.write_value_edit.setText(self.main_window._display_write_input_for_register(self.reg_no, raw))
 
     def update_from_live_register(self, reg):
@@ -1818,6 +1976,22 @@ class RegisterQuickWriteDialog(QDialog):
         if self.main_window._is_cloud_only_register(self.reg_no):
             return
         try:
+            if self.byte_fields:
+                position = self.byte_field_combo.currentData()
+                field = self.byte_fields[position]
+                text = self.write_value_edit.text()
+                if field["type"] == "DIGI5":
+                    scaled = self.main_window._parse_decimal_text(text) * 10
+                    if not scaled.is_finite() or not 0 <= scaled <= field["write_max"]:
+                        raise ValueError("Der Faktor liegt außerhalb von 0 bis 10.")
+                    if scaled != scaled.to_integral_value():
+                        raise ValueError("Der Faktor muss in Schritten von 0,1 angegeben werden.")
+                    byte = int(scaled)
+                else:
+                    byte = self.main_window._parse_int_text(text)
+                self.main_window.write_packed_register_field(
+                    self.reg_no, position, byte, self._parse_bus(), self._report_packed_write)
+                return
             value = self.main_window.parse_register_write_value(self.reg_no, self.write_value_edit.text()) & 0xFFFF
             self.status_label.setText("Schreibe Register ...")
             self.main_window.send_register_write(self.reg_no, value, slave_addr=self._parse_bus(), label=f"Popup Register {self.reg_no}")
@@ -1825,6 +1999,10 @@ class RegisterQuickWriteDialog(QDialog):
             QMessageBox.warning(self, "Ungültiger Schreibwert", str(exc))
         except Exception as exc:
             QMessageBox.warning(self, "Ungültiger Schreibwert", str(exc))
+
+    def _report_packed_write(self, message):
+        if self.isVisible():
+            self.status_label.setText(message)
 
     def show_write_ack(self, wire_addr: int, value: int):
         self.status_label.setText(
@@ -3373,6 +3551,9 @@ class CommunicationSettingsDialog(QDialog):
         for key, label in TRANSPORT_CHOICES:
             self.transport_combo.addItem(label, key)
 
+        self.modbus_tcp_cb = QCheckBox("Modbus TCP")
+        self.modbus_tcp_cb.setToolTip("MBAP für Modbus-TCP-Gateways. Ohne Haken verwendet Modbus Standart RTU.")
+        self._standard_profiles = {}
         self.host_edit = QLineEdit()
         self.port_spin = QSpinBox(); self.port_spin.setRange(1, 65535)
         self.serial_port_edit = QLineEdit()
@@ -3429,6 +3610,7 @@ class CommunicationSettingsDialog(QDialog):
 
         form.addRow("Kommunikationsart:", self.backend_combo)
         form.addRow("Transport:", self.transport_combo)
+        form.addRow("", self.modbus_tcp_cb)
         form.addRow(self.host_label, self.host_edit)
         form.addRow(self.port_label, self.port_spin)
         form.addRow(self.serial_port_label, self.serial_port_edit)
@@ -3539,13 +3721,15 @@ class CommunicationSettingsDialog(QDialog):
         self.init_pause_spin.setToolTip("Pause zwischen den Blöcken für 'Alle bekannten Register lesen'.")
         general_form.addRow("Alle Register lesen - Pause:", self.init_pause_spin)
 
-        self.live_poll_cb = QCheckBox("Livewerte 20xx zyklisch lesen")
+        self.live_poll_cb = QCheckBox("Statusregister zyklisch lesen")
         self.live_poll_cb.setChecked(bool(main_window.settings.get("auto_poll_live_values", False)))
-        self.live_poll_cb.setToolTip("Liest zyklisch die Live-/Diagnoseblöcke ab 2001/2091.")
+        self.live_poll_cb.setToolTip("Der aktive Bus liest pro Intervall je 90 Register ab 2001 und 2091 nacheinander.")
         self.live_poll_interval_spin = QSpinBox()
         self.live_poll_interval_spin.setRange(5, 3600)
         self.live_poll_interval_spin.setValue(int(main_window.settings.get("live_poll_interval_s", 30)))
         self.live_poll_interval_spin.setSuffix(" s")
+        self.live_poll_interval_spin.setEnabled(self.live_poll_cb.isChecked())
+        self.live_poll_cb.toggled.connect(self.live_poll_interval_spin.setEnabled)
         live_poll_row = QWidget()
         live_poll_layout = QHBoxLayout(live_poll_row)
         live_poll_layout.setContentsMargins(0, 0, 0, 0)
@@ -3597,6 +3781,7 @@ class CommunicationSettingsDialog(QDialog):
 
         self.backend_combo.currentIndexChanged.connect(lambda _=None: self._backend_changed(load_values=True))
         self.transport_combo.currentIndexChanged.connect(lambda _=None: self._transport_changed())
+        self.modbus_tcp_cb.toggled.connect(self._toggle_modbus_tcp)
         self._backend_changed(load_values=True)
         self._update_connection_actions()
 
@@ -3620,7 +3805,7 @@ class CommunicationSettingsDialog(QDialog):
 
     def _communication_lock_widgets(self, include_labels: bool = False) -> tuple[QWidget, ...]:
         widgets = (
-            self.backend_combo, self.transport_combo, self.host_edit, self.port_spin,
+            self.backend_combo, self.transport_combo, self.modbus_tcp_cb, self.host_edit, self.port_spin,
             self.serial_port_edit, self.baud_spin, self.parity_combo, self.bytesize_combo,
             self.stopbits_combo, self.unit_spin,
         )
@@ -3641,7 +3826,7 @@ class CommunicationSettingsDialog(QDialog):
                 widget.setToolTip(self._comm_widget_tooltips.get(widget, ""))
 
     def _apply_communication_lock_state(self):
-        self._set_comm_widgets_locked(bool(getattr(self.main_window, "connected", False)))
+        self._set_comm_widgets_locked(bool(self.main_window.connected or self.main_window.thread))
         self._update_connection_actions()
 
     def _update_connection_actions(self):
@@ -3686,6 +3871,8 @@ class CommunicationSettingsDialog(QDialog):
 
     def _load_cfg_to_fields(self, cfg: dict, backend: str):
         transport = str(cfg.get("transport", "tcp"))
+        with QSignalBlocker(self.modbus_tcp_cb):
+            self.modbus_tcp_cb.setChecked(backend == "standard_modbus" and transport == MODBUS_TCP)
         tidx = self.transport_combo.findData(transport)
         self.transport_combo.setCurrentIndex(tidx if tidx >= 0 else 0)
         self.host_edit.setText(str(cfg.get("host", DEFAULT_HOST)))
@@ -3705,7 +3892,7 @@ class CommunicationSettingsDialog(QDialog):
         backend = str(self.backend_combo.currentData() or "warmlink_raw")
         self.main_window._set_backend_settings(
             backend=backend,
-            transport=str(self.transport_combo.currentData() or "tcp"),
+            transport=self._selected_transport(),
             host=self.host_edit.text().strip(),
             port=int(self.port_spin.value()),
             unit_id=int(self.unit_spin.value()),
@@ -3721,7 +3908,7 @@ class CommunicationSettingsDialog(QDialog):
         """Return the selected backend's editable connection values."""
         return (
             str(self.backend_combo.currentData() or "warmlink_raw"),
-            str(self.transport_combo.currentData() or "tcp"),
+            self._selected_transport(),
             self.host_edit.text().strip(),
             int(self.port_spin.value()),
             self.serial_port_edit.text().strip(),
@@ -3736,7 +3923,12 @@ class CommunicationSettingsDialog(QDialog):
         backend = str(self.backend_combo.currentData() or "warmlink_raw")
         cfg = self._backend_settings(backend)
         if load_values:
+            if backend == "standard_modbus":
+                native = cfg.get("transport") == MODBUS_TCP
+                alternate = cfg.get("alternate_transport_profile", {})
+                self._standard_profiles = {native: cfg, not native: alternate}
             self._load_cfg_to_fields(cfg, backend)
+        self.modbus_tcp_cb.setVisible(backend == "standard_modbus")
         self.translate_cb.setVisible(False)
         self.unit_label.setVisible(backend in ("display_modbus", "standard_modbus"))
         self.unit_spin.setVisible(backend in ("display_modbus", "standard_modbus"))
@@ -3768,8 +3960,31 @@ class CommunicationSettingsDialog(QDialog):
                 "0x04/0x05 bleiben Diagnose, wenn sie bekannte WP-Bereiche berühren."
             )
 
+    def _selected_transport(self):
+        if self.backend_combo.currentData() == "standard_modbus" and self.modbus_tcp_cb.isChecked():
+            return MODBUS_TCP
+        return str(self.transport_combo.currentData() or "tcp")
+
+    def _toggle_modbus_tcp(self, enabled):
+        old_transport = str(self.transport_combo.currentData() or "tcp") if enabled else MODBUS_TCP
+        self._standard_profiles[not enabled] = {
+            **self._standard_profiles.get(not enabled, {}), "transport": old_transport,
+            "host": self.host_edit.text(), "port": self.port_spin.value(), "unit_id": self.unit_spin.value(),
+            "serial_port": self.serial_port_edit.text(), "baudrate": self.baud_spin.value(),
+            "parity": self.parity_combo.currentData(), "bytesize": self.bytesize_combo.currentData(),
+            "stopbits": self.stopbits_combo.currentData(),
+        }
+        profile = self._standard_profiles.get(enabled) or {
+            **self._standard_profiles[not enabled], "transport": MODBUS_TCP if enabled else "tcp",
+            "port": 502 if enabled else BACKEND_DEFAULTS["standard_modbus"]["port"],
+        }
+        self._load_cfg_to_fields(profile, "standard_modbus")
+        self._transport_changed()
+
     def _transport_changed(self):
-        is_serial = str(self.transport_combo.currentData() or "tcp") == "serial"
+        selected = self._selected_transport()
+        self.transport_combo.setVisible(selected != MODBUS_TCP)
+        is_serial = selected == "serial"
         for w in (self.host_label, self.host_edit, self.port_label, self.port_spin):
             w.setVisible(not is_serial)
         for w in (self.serial_port_label, self.serial_port_edit, self.baud_label, self.baud_spin,
@@ -3782,7 +3997,7 @@ class CommunicationSettingsDialog(QDialog):
         super().accept()
 
     def _apply_changes(self):
-        comm_locked = bool(self.main_window.connected)
+        comm_locked = bool(self.main_window.connected or getattr(self.main_window, "thread", None))
         communication_changed = (
             not comm_locked
             and self._communication_fields_snapshot() != self._initial_communication
@@ -4523,6 +4738,9 @@ class ATCompensationDialog(QDialog):
         self.setMinimumWidth(680)
         self.setWindowIcon(main_window.windowIcon())
         self.cloud_request = None
+        self._zone2_cloud_values = {}
+        self._zone2_values = {}
+        self._zone2_loaded = set()
         self.finished.connect(lambda *_args: self._cancel_cloud_read())
         self.cloud_read_timer = QTimer(self)
         self.cloud_read_timer.setSingleShot(True)
@@ -4560,79 +4778,21 @@ class ATCompensationDialog(QDialog):
         return encode_temp1(value)
 
     def _build_ui(self):
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
         self.transport_label = QLabel()
-        layout.addWidget(self.transport_label)
+        outer.addWidget(self.transport_label)
         self.status_label = QLabel("Bereit.")
         self.status_label.setWordWrap(True)
         self.status_label.setStyleSheet("color: #555; padding: 2px;")
-        layout.addWidget(self.status_label)
-
-        mode_row = QHBoxLayout()
-        mode_row.addWidget(QLabel("Modus (H36 / Register 1236):"))
-        self.mode_combo = QComboBox()
-        self.mode_combo.addItem("Aus", 0)
-        self.mode_combo.addItem("Linear", 1)
-        self.mode_combo.addItem("7-Punkt", 2)
-        mode_row.addWidget(self.mode_combo)
-        mode_row.addStretch(1)
-        layout.addLayout(mode_row)
-
-        status_box = QGroupBox("Aktueller Status")
-        layout.addWidget(status_box)
-        status = QGridLayout(status_box)
-        self.current_at_label = QLabel("--")
-        self.current_target_label = QLabel("--")
-        self.limit_label = QLabel("R10/R11: --")
-        status.addWidget(QLabel("Außen:"), 0, 0)
-        status.addWidget(self.current_at_label, 0, 1)
-        status.addWidget(QLabel("Aktuelles Ziel:"), 0, 2)
-        status.addWidget(self.current_target_label, 0, 3)
-        status.addWidget(self.limit_label, 1, 0, 1, 4)
-
-        self.linear_box = QGroupBox("Lineare Kennlinie")
-        layout.addWidget(self.linear_box)
-        linear = QGridLayout(self.linear_box)
-        self.slope_spin = QDoubleSpinBox(); self.slope_spin.setRange(-20.0, 20.0); self.slope_spin.setDecimals(1); self.slope_spin.setSingleStep(0.1)
-        self.offset_spin = QDoubleSpinBox(); self.offset_spin.setRange(-100.0, 100.0); self.offset_spin.setDecimals(1); self.offset_spin.setSingleStep(0.5)
-        linear.addWidget(QLabel("Steigung (1234):"), 0, 0); linear.addWidget(self.slope_spin, 0, 1)
-        linear.addWidget(QLabel("Offset / Mittelpunkt (1235):"), 0, 2); linear.addWidget(self.offset_spin, 0, 3)
-
-        self.seven_box = QGroupBox("7-Punkt-Kennlinie")
-        layout.addWidget(self.seven_box)
-        seven_layout = QGridLayout(self.seven_box)
-        self.seven_spins = []
-        for index, (outdoor, register) in enumerate(AT_SEVEN_POINT_REGISTERS):
-            row, col = divmod(index, 4)
-            field = QVBoxLayout()
-            field.addWidget(QLabel(f"{outdoor:+g} °C" if outdoor else "0 °C"))
-            spin = QDoubleSpinBox()
-            spin.setRange(*FALLBACK_TARGET_LIMITS)
-            spin.setDecimals(1); spin.setSingleStep(0.5); spin.setSuffix(" °C")
-            spin.setToolTip(f"MAIN {register}")
-            spin.valueChanged.connect(lambda value, r=register: self._mark_dirty(r, value))
-            self.seven_spins.append(spin)
-            field.addWidget(spin)
-            seven_layout.addLayout(field, row, col)
-        drag_hint = QLabel("Tipp: Die sieben Punkte können auch direkt in der Kurve mit der Maus verschoben werden.")
-        drag_hint.setWordWrap(True)
-        seven_layout.addWidget(drag_hint, 2, 0, 1, 4)
-
-        self.curve_canvas = CurveCanvas(self)
-        self.curve_canvas.setMinimumHeight(220)
-        self.curve_canvas.pointDragged.connect(self._curve_point_dragged)
-        layout.addWidget(self.curve_canvas)
-        preview = QGridLayout()
-        self.preview_labels = []
-        for index, (outdoor, _register) in enumerate(AT_SEVEN_POINT_REGISTERS):
-            field = QVBoxLayout()
-            field.addWidget(QLabel(f"{outdoor:+g} °C" if outdoor else "0 °C"))
-            value = QLabel("—")
-            value.setStyleSheet("font-weight: 600; padding: 3px;")
-            self.preview_labels.append(value)
-            field.addWidget(value)
-            preview.addLayout(field, 0, index)
-        layout.addLayout(preview)
+        outer.addWidget(self.status_label)
+        self.at_tabs = QTabWidget()
+        outer.addWidget(self.at_tabs)
+        self._build_curve_page(1, self)
+        self.zone2 = SimpleNamespace()
+        self._build_curve_page(2, self.zone2)
+        self.zone2.mode_combo.currentIndexChanged.connect(self._zone2_mode_changed)
+        self.zone2.slope_spin.valueChanged.connect(lambda value: self._zone2_edited(AT_ZONE2_SLOPE, value))
+        self.zone2.offset_spin.valueChanged.connect(lambda value: self._zone2_edited(AT_ZONE2_OFFSET, value))
         buttons = QHBoxLayout()
         self.read_btn = QPushButton("Werte lesen")
         self.apply_live_btn = QPushButton("Live-Werte übernehmen")
@@ -4643,19 +4803,20 @@ class ATCompensationDialog(QDialog):
         self.close_btn = QPushButton("Schließen")
         for widget in (self.read_btn, self.apply_live_btn, self.write_mode_btn, self.write_curve_btn):
             buttons.addWidget(widget)
-        layout.addLayout(buttons)
+        outer.addLayout(buttons)
         refresh_row = QHBoxLayout()
         refresh_row.addWidget(self.auto_refresh_cb); refresh_row.addWidget(self.auto_refresh_interval)
         refresh_row.addStretch(1); refresh_row.addWidget(self.close_btn)
-        layout.addLayout(refresh_row)
+        outer.addLayout(refresh_row)
 
+        self.at_tabs.currentChanged.connect(self._curve_tab_changed)
         self.mode_combo.currentIndexChanged.connect(self._mode_changed)
         self.slope_spin.valueChanged.connect(lambda _: self._mark_dirty(1234))
         self.offset_spin.valueChanged.connect(lambda value: self._mark_dirty(1235, value))
         self.read_btn.clicked.connect(self.read_from_wp)
         self.apply_live_btn.clicked.connect(lambda: self.refresh_from_live(force=True))
-        self.write_mode_btn.clicked.connect(self.write_mode)
-        self.write_curve_btn.clicked.connect(lambda: self.write_seven_points() if self.mode_combo.currentData() == 2 else self.write_linear_params())
+        self.write_mode_btn.clicked.connect(self._write_active_mode)
+        self.write_curve_btn.clicked.connect(self._write_active_curve)
         self.auto_refresh_cb.toggled.connect(self._toggle_auto_refresh)
         self.auto_refresh_interval.valueChanged.connect(lambda _=None: self._toggle_auto_refresh(self.auto_refresh_cb.isChecked()))
         self.close_btn.clicked.connect(self.close)
@@ -4705,9 +4866,252 @@ class ATCompensationDialog(QDialog):
         self.curve_canvas.set_editable(mode == 2)
         self.update_curve_table()
 
+    def _build_curve_page(self, zone, page):
+        zone2 = zone == 2
+        points = AT_ZONE2_SEVEN_POINT_REGISTERS if zone2 else AT_SEVEN_POINT_REGISTERS
+        mode_register, slope_register, offset_register = (
+            (AT_ZONE2_MODE, AT_ZONE2_SLOPE, AT_ZONE2_OFFSET) if zone2 else (1236, 1234, 1235)
+        )
+        widget = QWidget()
+        self.at_tabs.addTab(widget, f"Zone {zone}")
+        layout = QVBoxLayout(widget)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel(f"Modus ({'Z17' if zone2 else 'H36'} / Register {mode_register}):"))
+        page.mode_combo = QComboBox()
+        page.mode_combo.addItem("Aus", 0)
+        page.mode_combo.addItem("Linear", 1)
+        page.mode_combo.addItem("7-Punkt", 2)
+        mode_row.addWidget(page.mode_combo)
+        mode_row.addStretch(1)
+        layout.addLayout(mode_row)
+
+        status_box = QGroupBox("Aktueller Status")
+        layout.addWidget(status_box)
+        status = QGridLayout(status_box)
+        page.current_at_label = QLabel("--")
+        page.current_target_label = QLabel("--")
+        page.limit_label = QLabel("--")
+        status.addWidget(QLabel("Außen:"), 0, 0)
+        status.addWidget(page.current_at_label, 0, 1)
+        status.addWidget(QLabel("Aktuelles Ziel:"), 0, 2)
+        status.addWidget(page.current_target_label, 0, 3)
+        status.addWidget(page.limit_label, 1, 0, 1, 4)
+
+        page.linear_box = QGroupBox("Lineare Kennlinie")
+        layout.addWidget(page.linear_box)
+        linear = QGridLayout(page.linear_box)
+        page.slope_spin = QDoubleSpinBox(); page.slope_spin.setRange(-20.0, 20.0); page.slope_spin.setDecimals(1); page.slope_spin.setSingleStep(0.1)
+        page.offset_spin = QDoubleSpinBox(); page.offset_spin.setRange(-100.0, 100.0); page.offset_spin.setDecimals(1); page.offset_spin.setSingleStep(0.5)
+        linear.addWidget(QLabel(f"Steigung ({slope_register}):"), 0, 0); linear.addWidget(page.slope_spin, 0, 1)
+        linear.addWidget(QLabel(f"Offset / Mittelpunkt ({offset_register}):"), 0, 2); linear.addWidget(page.offset_spin, 0, 3)
+
+        page.seven_box = QGroupBox("7-Punkt-Kennlinie")
+        layout.addWidget(page.seven_box)
+        seven_layout = QGridLayout(page.seven_box)
+        page.seven_spins = []
+        for index, (outdoor, register) in enumerate(points):
+            row, col = divmod(index, 4)
+            field = QVBoxLayout()
+            field.addWidget(QLabel(f"{outdoor:+g} °C" if outdoor else "0 °C"))
+            spin = QDoubleSpinBox()
+            spin.setRange(*FALLBACK_TARGET_LIMITS)
+            spin.setDecimals(1); spin.setSingleStep(0.5); spin.setSuffix(" °C")
+            spin.setToolTip(f"MAIN {register}")
+            if zone2:
+                spin.valueChanged.connect(lambda value, r=register: self._zone2_edited(r, value))
+            else:
+                spin.valueChanged.connect(lambda value, r=register: self._mark_dirty(r, value))
+            page.seven_spins.append(spin)
+            field.addWidget(spin)
+            seven_layout.addLayout(field, row, col)
+        drag_hint = QLabel("Tipp: Die sieben Punkte können auch direkt in der Kurve mit der Maus verschoben werden.")
+        drag_hint.setWordWrap(True)
+        seven_layout.addWidget(drag_hint, 2, 0, 1, 4)
+
+        page.curve_canvas = CurveCanvas(self)
+        page.curve_canvas.setMinimumHeight(220)
+        page.curve_canvas.pointDragged.connect(
+            self._zone2_point_dragged if zone2 else self._curve_point_dragged)
+        layout.addWidget(page.curve_canvas)
+        preview = QGridLayout()
+        page.preview_labels = []
+        for index, (outdoor, _register) in enumerate(points):
+            field = QVBoxLayout()
+            field.addWidget(QLabel(f"{outdoor:+g} °C" if outdoor else "0 °C"))
+            value = QLabel("—")
+            value.setStyleSheet("font-weight: 600; padding: 3px;")
+            page.preview_labels.append(value)
+            field.addWidget(value)
+            preview.addLayout(field, 0, index)
+        layout.addLayout(preview)
+    def _curve_tab_changed(self, _index):
+        self._cancel_cloud_read()
+        self.refresh_from_live()
+        if self.isVisible():
+            self.read_from_wp()
+
+    def _zone2_limits(self):
+        return target_limits(self._zone2_values.get(AT_ZONE2_MIN), self._zone2_values.get(AT_ZONE2_MAX))
+
+    def _zone2_edited(self, register, value):
+        if self._programmatic:
+            return
+        if register == AT_ZONE2_OFFSET:
+            for spin in (self.zone2.offset_spin, self.zone2.seven_spins[3]):
+                with QSignalBlocker(spin):
+                    spin.setValue(value)
+        self._zone2_values[register] = value
+        self._dirty_registers.add(register)
+        self._edit_versions[register] = self._edit_versions.get(register, 0) + 1
+        self._update_zone2_chart()
+        self._update_write_actions()
+
+    def _zone2_mode_changed(self, _index):
+        self._zone2_edited(AT_ZONE2_MODE, self.zone2.mode_combo.currentData())
+
+    def _zone2_point_dragged(self, index, value):
+        if self.zone2.mode_combo.currentData() == 2 and 0 <= index < len(self.zone2.seven_spins):
+            self.zone2.seven_spins[index].setValue(value)
+
+    def _refresh_zone2(self, force=False):
+        page = self.zone2
+        owner = self.main_window
+        transport = owner.control_transport()
+        if force:
+            self._dirty_registers.difference_update(AT_ZONE2_LIVE_REGISTERS)
+        if transport == "cloud":
+            codes = dict(zip((r for _at, r in AT_ZONE2_SEVEN_POINT_REGISTERS), AT_ZONE2_CLOUD_POINTS))
+            codes.update({AT_ZONE2_MODE: "Z17", AT_ZONE2_SLOPE: "Zone 2 Cure Slope",
+                          AT_ZONE2_MIN: "R10", AT_ZONE2_MAX: "Z15", AT_ZONE2_OUTDOOR: "T04",
+                          AT_ZONE2_TARGET: "Zone 2 Water Target"})
+            live = {r: self._zone2_cloud_values.get(code) for r, code in codes.items()}
+        elif transport in AT_ZONE2_WRITE_BACKENDS:
+            live = {}
+            for register in AT_ZONE2_LIVE_REGISTERS:
+                raw = owner.register_value_sources(register).local_raw
+                live[register] = (None if raw is None else
+                                  numeric_value_by_type(raw, owner.regmap.get(register).dtype))
+        else:
+            live = {}
+        for register in AT_ZONE2_LIVE_REGISTERS - self._dirty_registers:
+            if live.get(register) is None:
+                self._zone2_values.pop(register, None)
+            else:
+                self._zone2_values[register] = live[register]
+
+        self._programmatic = True
+        mode = self._zone2_values.get(AT_ZONE2_MODE)
+        page.mode_combo.setCurrentIndex(page.mode_combo.findData(mode) if mode in AT_MODE_VALUES else 0)
+        minimum, maximum = self._zone2_limits()
+        for (_at, register), spin in zip(AT_ZONE2_SEVEN_POINT_REGISTERS, page.seven_spins):
+            value = self._zone2_values.get(register)
+            # Keep live or edited values visible if the controller's limits change.
+            low = minimum if value is None else min(minimum, value)
+            high = maximum if value is None else max(maximum, value)
+            spin.setRange(low, high)
+            spin.setSpecialValueText("—" if value is None else "")
+            spin.setValue(low if value is None else value)
+        for register, spin in ((AT_ZONE2_SLOPE, page.slope_spin), (AT_ZONE2_OFFSET, page.offset_spin)):
+            value = self._zone2_values.get(register)
+            spin.setSpecialValueText("—" if value is None else "")
+            spin.setValue(spin.minimum() if value is None else value)
+        self._programmatic = False
+        at, target = self._zone2_values.get(AT_ZONE2_OUTDOOR), self._zone2_values.get(AT_ZONE2_TARGET)
+        page.current_at_label.setText("—" if at is None else f"{at:.1f} °C")
+        page.current_target_label.setText("—" if target is None else f"{target:.1f} °C")
+        have_limits = AT_ZONE2_MIN in self._zone2_values and AT_ZONE2_MAX in self._zone2_values
+        page.limit_label.setText(f"R10/Z15: {minimum:g} … {maximum:g} °C" if have_limits else "R10/Z15: —")
+        page.curve_canvas.set_runtime_point(None if at is None or target is None else (at, target))
+        self._update_zone2_chart()
+
+    def _update_zone2_chart(self):
+        page = self.zone2
+        mode = page.mode_combo.currentData()
+        page.linear_box.setVisible(mode == 1)
+        page.seven_box.setVisible(mode == 2)
+        minimum, maximum = self._zone2_limits()
+        page.curve_canvas.set_value_limits(minimum, maximum)
+        values = self._zone2_values
+        points = []
+        for (at, register), preview in zip(AT_ZONE2_SEVEN_POINT_REGISTERS, page.preview_labels):
+            if mode == 2:
+                value = values.get(register)
+            elif mode == 1 and AT_ZONE2_SLOPE in values and AT_ZONE2_OFFSET in values:
+                value = values[AT_ZONE2_OFFSET] - values[AT_ZONE2_SLOPE] * at
+            else:
+                value = None
+            preview.setText("—")
+            if value is not None:
+                clipped = max(minimum, min(maximum, value))
+                points.append((at, clipped, clipped != value))
+                preview.setText(f"{clipped:.1f} °C" + (" *" if clipped != value else ""))
+        page.curve_canvas.set_points(points)
+        page.curve_canvas.set_editable(mode == 2 and len(points) == len(AT_ZONE2_SEVEN_POINT_REGISTERS))
+
+    def _zone2_curve_registers(self):
+        if self.zone2.mode_combo.currentData() == 2:
+            return tuple(r for _at, r in AT_ZONE2_SEVEN_POINT_REGISTERS)
+        return (AT_ZONE2_SLOPE, AT_ZONE2_OFFSET)
+
+    def _write_active_mode(self):
+        if self.at_tabs.currentIndex() == 0:
+            self.write_mode()
+            return
+        if not self.write_mode_btn.isEnabled():
+            return
+        value = self.zone2.mode_combo.currentData()
+        self._write(((AT_ZONE2_MODE, value, value),), "AT-Kompensation Zone 2",
+                    f"Z17 auf „{self.zone2.mode_combo.currentText()}“ setzen?", "AT-Kompensation Zone 2 Z17")
+
+    def _write_active_curve(self):
+        if self.at_tabs.currentIndex() == 0:
+            if self.mode_combo.currentData() == 2:
+                self.write_seven_points()
+            else:
+                self.write_linear_params()
+            return
+        registers = self._zone2_curve_registers()
+        if not self.write_curve_btn.isEnabled() or any(r not in self._zone2_values for r in registers):
+            return
+        points = {register: at for at, register in AT_ZONE2_SEVEN_POINT_REGISTERS}
+        minimum, maximum = self._zone2_limits()
+        lines = []
+        for register in registers:
+            value = self._zone2_values[register]
+            if register != AT_ZONE2_SLOPE and not minimum <= value <= maximum:
+                self.set_write_status(f"Register {register}: {minimum:g} … {maximum:g} °C zulässig.")
+                return
+            label = "Steigung" if register == AT_ZONE2_SLOPE else f"{points[register]:+g} °C"
+            lines.append(f"{label} (Register {register}): {value:.1f}")
+        if self.zone2.mode_combo.currentData() == 2:
+            plan = seven_point_write_plan(self._zone2_values, AT_ZONE2_SEVEN_POINT_REGISTERS)
+        else:
+            plan = tuple((r, encode_temp1(self._zone2_values[r])) for r in registers)
+        writes = tuple((r, raw, self._zone2_values[r]) for r, raw in plan)
+        self._write(writes, "AT-Kurve Zone 2 schreiben", "\n".join(lines),
+                    "AT-Kompensation Zone 2")
+
     def _update_write_actions(self):
         owner = self.main_window
-        self.transport_label.setText(f"Steuerung über: {TRANSPORT_NAMES[owner.control_transport()]}")
+        transport = owner.control_transport()
+        self.transport_label.setText(f"Steuerung über: {TRANSPORT_NAMES[transport]}")
+        if self.at_tabs.currentIndex() == 1:
+            mode = self.zone2.mode_combo.currentData()
+            registers = self._zone2_curve_registers()
+            can_read = owner.control_can_read()
+            local = transport in AT_ZONE2_WRITE_BACKENDS
+            self.read_btn.setEnabled(bool(can_read))
+            self.read_btn.setToolTip(can_read.reason)
+            self.write_mode_btn.setEnabled(local and AT_ZONE2_MODE in self._zone2_loaded
+                                           and bool(owner.control_can_write(AT_ZONE2_MODE)))
+            self.write_curve_btn.setText("7-Punkt-Kurve schreiben" if mode == 2 else "Lineare Kurve schreiben")
+            self.write_curve_btn.setEnabled(local and mode in (1, 2)
+                                            and set(registers) <= self._zone2_loaded
+                                            and bool(owner.control_can_write(*registers)))
+            tooltip = "" if local else "Zone 2 kann über direkten Standard- oder LTE-Modbus geschrieben werden."
+            self.write_mode_btn.setToolTip(tooltip)
+            self.write_curve_btn.setToolTip(tooltip)
+            return
         mode = int(self.mode_combo.currentData())
         registers = tuple(r for _at, r in AT_SEVEN_POINT_REGISTERS) if mode == 2 else (1234, 1235)
         self.write_curve_btn.setText("7-Punkt-Kurve schreiben" if mode == 2 else "Lineare Kurve schreiben")
@@ -4730,6 +5134,14 @@ class ATCompensationDialog(QDialog):
 
     def connection_changed(self):
         context = self.main_window.control_context()
+        if context != self._control_identity:
+            self._zone2_cloud_values.clear()
+            self._zone2_values.clear()
+            self._zone2_loaded.clear()
+            self._dirty_registers.difference_update(AT_ZONE2_LIVE_REGISTERS)
+            for register in AT_ZONE2_LIVE_REGISTERS:
+                self._pending_write_versions.pop(register, None)
+                self._pending_write_raw.pop(register, None)
         if (context.username, context.device_code) != (self._control_identity.username, self._control_identity.device_code):
             self._dirty_registers.clear()
             self._pending_write_versions.clear()
@@ -4774,14 +5186,20 @@ class ATCompensationDialog(QDialog):
 
     def update_from_live_register(self, reg):
         register = int(getattr(reg, "reg", -1))
-        if register in self.LIVE_REGISTERS:
+        if register in self.LIVE_REGISTERS or register in AT_ZONE2_LIVE_REGISTERS:
+            if register in AT_ZONE2_LIVE_REGISTERS:
+                self._zone2_loaded.add(register)
             if self._pending_write_raw.get(register) == int(reg.raw_value):
                 self.write_readback_confirmed(register)
             self.refresh_from_live()
 
     def refresh_from_live(self, force=False):
+        if self.at_tabs.currentIndex() == 1:
+            self._refresh_zone2(force=force)
+            self._update_write_actions()
+            return
         if force:
-            self._dirty_registers.clear()
+            self._dirty_registers.difference_update(self.LIVE_REGISTERS)
         self._programmatic = True
         mode = self._value(1236, "DIGI1")
         if mode in AT_MODE_VALUES and 1236 not in self._dirty_registers:
@@ -4891,7 +5309,10 @@ class ATCompensationDialog(QDialog):
         self.initial_read_timer.stop()
         owner = self.main_window
         context = owner.control_context()
-        capability = owner.control_can_read(*(cloud_modbus_register(code) for code in AT_CLOUD_READ_CODES))
+        zone2 = self.at_tabs.currentIndex() == 1
+        capability = owner.control_can_read() if zone2 else owner.control_can_read(
+            *(cloud_modbus_register(code) for code in AT_CLOUD_READ_CODES)
+        )
         if not capability:
             self.status_label.setText(capability.reason)
             self._update_write_actions()
@@ -4901,7 +5322,7 @@ class ATCompensationDialog(QDialog):
                 return  # Manual reads/autorefresh never build a request backlog.
             owner = self.main_window
             owner._at_cloud_generation = getattr(owner, "_at_cloud_generation", 0) + 1
-            self.cloud_request = CloudSnapshotRequest(owner._at_cloud_generation, AT_CLOUD_READ_CODES,
+            self.cloud_request = CloudSnapshotRequest(owner._at_cloud_generation, AT_ZONE2_CLOUD_CODES if zone2 else AT_CLOUD_READ_CODES,
                 time.monotonic() + 60, context.username,
                 context.device_code, purpose="at_compensation")
             self.cloud_read_timer.start(60000)
@@ -4911,7 +5332,7 @@ class ATCompensationDialog(QDialog):
                 self.cloud_read_finished(self.cloud_request.cycle_id, [], error)
             return
         self.status_label.setText("Lese AT-Kompensation ...")
-        error = owner.control_read_blocks(AT_READ_BLOCKS, "AT-Kompensation", expected_context=context)
+        error = owner.control_read_blocks(AT_ZONE2_READ_BLOCKS if zone2 else AT_READ_BLOCKS, "AT-Kompensation", expected_context=context)
         if error:
             self.status_label.setText(error)
         self.refresh_from_live()
@@ -4943,7 +5364,15 @@ class ATCompensationDialog(QDialog):
         fresh = [row for row in rows if row.get("code") in request.codes and row.get("supported")
                  and not any(row.get(flag) for flag in ("cached", "stale", "currentEmpty")) and row.get("value") is not None]
         self._cancel_cloud_read()
-        if not error:
+        if request.codes == AT_ZONE2_CLOUD_CODES:
+            self._zone2_cloud_values.clear()
+            if not error:
+                for row in fresh:
+                    value = translate_cloud_value(row["code"], row["value"], live_metadata=row).raw
+                    if isinstance(value, (int, float)):
+                        self._zone2_cloud_values[row["code"]] = value
+            self.refresh_from_live()
+        elif not error:
             self.main_window.apply_cloud_rows_to_main(fresh)
             self.refresh_from_live()
         self.status_label.setText(f"AT-Kompensation Cloud: {len(fresh)}/{len(request.codes)} Werte" + (f" · {error}" if error else ""))
@@ -5163,7 +5592,9 @@ class MainWindow(QMainWindow):
         self.init_read_timer = None
         self.live_poll_timer = QTimer(self)
         self.live_poll_timer.timeout.connect(self._live_poll_tick)
-        self.live_poll_step = 0
+        self.live_poll_next = QTimer(self)
+        self.live_poll_next.setSingleShot(True)
+        self.live_poll_next.timeout.connect(self._live_poll_read_next)
         self._apply_live_poll_timer_state()
         self._log(f"Register-Mapping: {self.regmap_path} ({len(self.regmap)} Einträge)")
         if os.path.exists(self.display_regmap_path):
@@ -5374,6 +5805,8 @@ class MainWindow(QMainWindow):
                 if (skey in retired_status_descriptions
                         and extra.get("description") == retired_status_descriptions[skey]
                         and field in ("description", "source")):
+                    continue
+                if (base.get("audit_description") or "#212/#214" in base.get("source", "")) and field in ("description", "default", "source"):
                     continue
                 if field in extra and str(extra.get(field, "")).strip():
                     base[field] = extra[field]
@@ -5849,7 +6282,18 @@ class MainWindow(QMainWindow):
             if path and os.path.exists(path):
                 data = load_settings(path)
                 if isinstance(data, dict):
-                    return ensure_defaults(data)
+                    data = ensure_defaults(data)
+                    # Migrate the old flat profile before any unrelated setting
+                    # rewrites the file in the per-backend format.
+                    profiles = data.get("backend_settings")
+                    if not isinstance(profiles, dict):
+                        profiles = data["backend_settings"] = {}
+                    backend = data.get("backend", "warmlink_raw" if APP_EDITION.upper() == "PRIVATE" else "standard_modbus")
+                    if backend in BACKEND_DEFAULTS and not profiles.get(backend):
+                        legacy = {key: data[key] for key in BACKEND_DEFAULTS[backend] if key in data}
+                        if legacy:
+                            profiles[backend] = legacy
+                    return data
         return ensure_defaults({})
 
     def _settings_data_snapshot(self) -> dict:
@@ -5979,21 +6423,12 @@ class MainWindow(QMainWindow):
         saved = all_settings.get(backend, {})
         if not isinstance(saved, dict):
             saved = {}
-        # Migration alter v0.2.0 Settings, nur wenn noch keine Backend-Settings existieren.
-        if not saved and any(k in self.settings for k in ("host", "port", "unit_id", "display_translate_0x2000")):
-            saved = {
-                "transport": self.settings.get("transport", defaults.get("transport", "tcp")),
-                "host": self.settings.get("host", defaults.get("host")),
-                "port": self.settings.get("port", defaults.get("port")),
-                "serial_port": self.settings.get("serial_port", defaults.get("serial_port", "COM3")),
-                "baudrate": self.settings.get("baudrate", defaults.get("baudrate", 9600)),
-                "parity": self.settings.get("parity", defaults.get("parity", "N")),
-                "bytesize": self.settings.get("bytesize", defaults.get("bytesize", 8)),
-                "stopbits": self.settings.get("stopbits", defaults.get("stopbits", 1.0)),
-                "unit_id": self.settings.get("unit_id", defaults.get("unit_id")),
-                "display_translate_0x2000": self.settings.get("display_translate_0x2000", defaults.get("display_translate_0x2000")),
-            }
         defaults.update(saved)
+        allowed_transports = ("serial", "tcp", MODBUS_TCP) if backend == "standard_modbus" else ("serial", "tcp")
+        if defaults["transport"] not in allowed_transports:
+            defaults["transport"] = "tcp"
+        if backend == "warmlink_raw":
+            defaults["unit_id"] = DEFAULT_BUS_ADDR
         if backend == "display_modbus":
             defaults["display_translate_0x2000"] = False
         return defaults
@@ -6001,8 +6436,10 @@ class MainWindow(QMainWindow):
     def _set_backend_settings(self, backend: str, transport: str, host: str, port: int, unit_id: int, display_translate: bool,
                               serial_port: str = "COM3", baudrate: int = 9600, parity: str = "N", bytesize: int = 8, stopbits: float = 1.0):
         backend = backend if backend in BACKEND_LABELS else "warmlink_raw"
-        transport = transport if transport in ("tcp", "serial") else "tcp"
-        self.settings.setdefault("backend_settings", {})[backend] = {
+        transport = transport if transport in ("tcp", "serial") or (backend == "standard_modbus" and transport == MODBUS_TCP) else "tcp"
+        profiles = self.settings.setdefault("backend_settings", {})
+        previous = self._backend_settings(backend)
+        cfg = {
             "transport": transport,
             "host": str(host).strip(),
             "port": int(port),
@@ -6011,9 +6448,16 @@ class MainWindow(QMainWindow):
             "parity": str(parity or "N").upper()[0],
             "bytesize": int(bytesize),
             "stopbits": float(stopbits),
-            "unit_id": int(unit_id),
+            "unit_id": DEFAULT_BUS_ADDR if backend == "warmlink_raw" else int(unit_id),
             "display_translate_0x2000": False,
         }
+        if backend == "standard_modbus":
+            alternate = previous.pop("alternate_transport_profile", None)
+            if (previous.get("transport") == MODBUS_TCP) != (transport == MODBUS_TCP):
+                alternate = previous
+            if alternate:
+                cfg["alternate_transport_profile"] = alternate
+        profiles[backend] = cfg
 
     def apply_communication_settings(self, backend: str, save: bool = True):
         backend = backend if backend in BACKEND_LABELS else ("standard_modbus" if APP_EDITION.upper() == "PUBLIC" else "warmlink_raw")
@@ -6088,22 +6532,36 @@ class MainWindow(QMainWindow):
             self._log(f"Livewerte-Auto-Poll aktiv: alle {interval_s} s (Registerblöcke 2001/2091)")
         else:
             self.live_poll_timer.stop()
+            self.live_poll_next.stop()
 
     def _live_poll_tick(self):
         if not self.connected or not self.worker:
             if hasattr(self, "live_poll_timer"):
                 self.live_poll_timer.stop()
             return
-        try:
-            slave_addr = self._parse_int_text(self.write_bus_edit.text())
-        except Exception:
-            slave_addr = DEFAULT_BUS_ADDR
-        blocks = [(2001, 90, "Livewerte 2001/0x07D1"), (2091, 90, "Livewerte 2091/0x082B")]
-        addr, qty, label = blocks[int(getattr(self, "live_poll_step", 0)) % len(blocks)]
-        self.live_poll_step = int(getattr(self, "live_poll_step", 0)) + 1
-        self.send_read_request(addr, qty, slave_addr=slave_addr, label=f"Auto-Poll {label}")
+        if self._is_firmware_capture_mode():
+            return
+        if not self.live_poll_next.isActive():
+            self._live_poll_read(2001, "Auto-Poll Start")
 
+    def _live_poll_read(self, address, label):
+        requested_unit = DEFAULT_BUS_ADDR
+        if self.current_backend_key() == "display_modbus":
+            try:
+                requested_unit = self._parse_int_text(self.write_bus_edit.text())
+            except (TypeError, ValueError):
+                pass
+        wire_unit = self._wire_slave_addr(requested_unit)
+        # An RTU response carries neither a start address nor a transaction ID.
+        if self.init_read_active or any(r["slave_addr"] == wire_unit and r["quantity"] == 90
+                                        for r in self.pending_read_requests):
+            return
+        self.send_read_request(address, 90, slave_addr=requested_unit, label=label)
 
+    def _live_poll_read_next(self):
+        if (self.live_poll_timer.isActive() and self.connected and self.worker
+                and not self._is_firmware_capture_mode()):
+            self._live_poll_read(2091, "Auto-Poll Status")
 
     def _display_parts_for_register(self, reg_no: int, fallback_name: str = "") -> tuple[str, str, str]:
         data = getattr(self, "register_defs", {}).get(str(int(reg_no)), {})
@@ -6185,17 +6643,32 @@ class MainWindow(QMainWindow):
             return ascii_text or "Reserve"
         info = self._register_info_for_value(reg)
         unit = self._unit_for_register(int(reg.reg))
-        dtype = info.dtype if info else getattr(reg, "dtype", "RAW")
-        value_map = info.value_map if info else None
-        bit_map = info.bit_map if info else None
-        return format_value_by_type(
-            int(reg.raw_value),
-            dtype,
-            value_map,
-            bit_map,
-            unit=unit or None,
-            compact=bool(getattr(info, "bitfield_compact", False)),
-        )
+        rules = (info.metadata or {}).get("availability", {})
+        dependencies = set().union(*(rules.get(key, {}) for key in (
+            "requires", "fault_bits", "engineering_baseline_min")))
+        context = {}
+        for address in map(int, dependencies):
+            other = self.latest_regs.get(address)
+            if (other is not None and other.local_raw_value is not None and other.slave_addr == reg.slave_addr
+                    and abs(other.timestamp - reg.timestamp) <= 120):
+                context[address] = other.local_raw_value
+        return format_register_value(reg.raw_value, info, context, unit=unit)
+
+    def _refresh_audited_diagnostics(self, registers):
+        received = {str(reg.reg) for reg in registers}
+        if not received.intersection({"1036", "1069", "1387", "2086", "2088", "2179"}):
+            return
+        for address in (2068, 2160, 2161, 2162, 2178, 2179, 2180):
+            reg = self.latest_regs.get(address)
+            row = self.table_rows.get(address)
+            if reg is None or reg.local_raw_value is None or row is None:
+                continue
+            item = self.register_table.item(row, 7)
+            if item is not None:
+                value = self._display_value_for_main_table(reg)
+                item.setText(value)
+                definition = self.register_defs.get(str(address), {})
+                item.setToolTip(f"{value}\n{definition.get('description', '')}")
 
     def _display_value_with_register_unit(self, reg_no: int, display_value: str) -> str:
         unit = self._unit_for_register(int(reg_no))
@@ -6621,7 +7094,11 @@ class MainWindow(QMainWindow):
                 raise
         else:
             dec = self._parse_decimal_text(text)
-            raw_value = int((dec * scale).to_integral_value(rounding=ROUND_HALF_UP))
+            scaled = dec * scale
+            rounded = scaled.to_integral_value(rounding=ROUND_HALF_UP)
+            if (info.metadata or {}).get("write_max") is not None and (not scaled.is_finite() or scaled != rounded):
+                raise ValueError("Wert liegt zwischen zwei unterstützten Schritten.")
+            raw_value = int(rounded)
         return validate_register_write_value(raw_value, info)
 
     def _display_write_input_for_register(self, reg_no: int, raw_value: int) -> str:
@@ -6638,6 +7115,8 @@ class MainWindow(QMainWindow):
         return "standard_modbus" if APP_EDITION.upper() == "PUBLIC" else "warmlink_raw"
 
     def current_backend_label(self) -> str:
+        if self._native_modbus_tcp():
+            return "Modbus TCP"
         if hasattr(self, "backend_combo"):
             return str(self.backend_combo.currentText())
         return "Warmlink RAW TCP"
@@ -6681,17 +7160,28 @@ class MainWindow(QMainWindow):
             return self._display_write_mode() == "fc06"
         return backend == "standard_modbus"
 
+    def _native_modbus_tcp(self):
+        return (self.current_backend_key() == "standard_modbus"
+                and self._backend_settings("standard_modbus").get("transport") == MODBUS_TCP)
+
     def _build_write_frame_for_backend(self, addr: int, value: int, slave_addr: int) -> tuple[bytes, int, int, str, str]:
         wire_slave = self._wire_slave_addr(slave_addr)
         wire_addr, note = self._translate_register_for_backend(addr)
         if self._write_single_for_backend():
-            return build_write_single_frame(wire_addr, value, slave_addr=wire_slave), wire_addr, wire_slave, note, "FC06"
-        return build_write_frame(wire_addr, value, slave_addr=wire_slave), wire_addr, wire_slave, note, "FC16"
+            frame, function = build_write_single_frame(wire_addr, value, slave_addr=wire_slave), "FC06"
+        else:
+            frame, function = build_write_frame(wire_addr, value, slave_addr=wire_slave), "FC16"
+        if self._native_modbus_tcp():
+            frame, note = encode_adu(frame, 0), "MBAP-Vorschau mit Transaktion 0"
+        return frame, wire_addr, wire_slave, note, function
 
     def _build_read_frame_for_backend(self, addr: int, quantity: int, slave_addr: int) -> tuple[bytes, int, int, str]:
         wire_slave = self._wire_slave_addr(slave_addr)
         wire_addr, note = self._translate_register_for_backend(addr)
-        return build_read_frame(wire_addr, quantity, slave_addr=wire_slave), wire_addr, wire_slave, note
+        frame = build_read_frame(wire_addr, quantity, slave_addr=wire_slave)
+        if self._native_modbus_tcp():
+            frame, note = encode_adu(frame, 0), "MBAP-Vorschau mit Transaktion 0"
+        return frame, wire_addr, wire_slave, note
 
     def _backend_changed(self):
         self._warmlink_recovery_error = ""
@@ -6921,7 +7411,7 @@ class MainWindow(QMainWindow):
         host = self.host_edit.text().strip()
         port = int(self.port_edit.value())
         cfg = self._backend_settings(self.current_backend_key())
-        if str(cfg.get("transport", "tcp")) == "tcp" and not host:
+        if str(cfg.get("transport", "tcp")) != "serial" and not host:
             QMessageBox.warning(self, "Kommunikation", "Bitte in Programm-Einstellungen ... zuerst Host/IP eintragen.")
             return
 
@@ -6956,6 +7446,7 @@ class MainWindow(QMainWindow):
         self.worker.frame_decoded.connect(guard.frame)
         self.worker.read_sent.connect(guard.sent)
         self.worker.read_failed.connect(guard.failed)
+        self.worker.modbus_tcp_failed.connect(guard.tcp_failed)
         self.worker.raw_chunk.connect(self.on_raw_chunk)
         self.worker.tx_chunk.connect(self.on_tx_chunk)
         self.worker.tx_blocked_attempt.connect(self._on_passive_tx_blocked)
@@ -7168,7 +7659,8 @@ class MainWindow(QMainWindow):
         self._update_init_read_progress()
         self._update_init_read_button_state()
         if hasattr(self, "live_poll_timer"):
-            self.live_poll_timer.stop()
+            self._apply_live_poll_timer_state()
+        self.remove_pending_read_requests_by_label({"Auto-Poll Start", "Auto-Poll Status"})
         self._stop_warmlink_capture("gestoppt")
         controller = getattr(self, "csv_logger_controller", None)
         if controller is not None:
@@ -7451,14 +7943,15 @@ class MainWindow(QMainWindow):
         self.frame_count_label.setText(str(self.frame_count))
         if self.current_backend_key() == "display_modbus":
             self.display_last_frame_monotonic = time.monotonic()
+        tcp_frame = getattr(frame, "transaction_id", None) is not None
         self.last_crc_label.setText(
-            f"0x{frame.crc_got:04X} / calc 0x{frame.crc_calc:04X} / {'OK' if frame.crc_ok else 'BAD'}"
+            f"MBAP · Transaktion {frame.transaction_id}" if tcp_frame else f"0x{frame.crc_got:04X} / calc 0x{frame.crc_calc:04X} / {'OK' if frame.crc_ok else 'BAD'}"
         )
         direction = self._frame_direction_text(frame)
         self.last_bus_label.setText(f"0x{frame.slave_addr:02X}")
         self.direction_label.setText(direction)
         self._update_bus_table(frame)
-        if frame.crc_ok:
+        if frame.crc_ok and not tcp_frame:
             if frame.mode == "read-request":
                 self.device_info_tracker.feed_read_request(int(frame.typ))
             if self.device_info_tracker.feed_fc16(bytes(frame.raw)):
@@ -7485,7 +7978,8 @@ class MainWindow(QMainWindow):
             self.foreign_count_label.setText(str(self.foreign_frame_count))
             foreign_text = (
                 f"FREMD-FRAME: addr=0x{frame.slave_addr:02X}, func=0x{frame.func:02X}, "
-                f"typ=0x{frame.typ:04X}, mode={frame.mode}, crc={'OK' if frame.crc_ok else 'BAD'}, "
+                f"typ=0x{frame.typ:04X}, mode={frame.mode}, "
+                f"{'MBAP OK' if tcp_frame else ('CRC OK' if frame.crc_ok else 'CRC BAD')}, "
                 f"vermutung={guess_device_name(frame.slave_addr, frame.crc_ok)}, "
                 f"RAW={hexdump(frame.raw, -1)}"
             )
@@ -7543,7 +8037,7 @@ class MainWindow(QMainWindow):
                     "DISPLAY-HMI: 3011/0x0BC3 gesehen = DWIN/Parameter-Sync-Flag, "
                     "nicht als normales WP-Register werten."
                 )
-        elif frame.mode == "write-response":
+        if frame.mode == "write-response":
             self._log(
                 f"WRITE/ACK gesehen: bus=0x{frame.slave_addr:02X}, "
                 f"addr={frame.typ} / 0x{frame.typ:04X}, anzahl={frame.length_field}"
@@ -7650,6 +8144,9 @@ class MainWindow(QMainWindow):
                         f"REG {reg.reg}{name}: {old_value if old_value is not None else '--'} -> "
                         f"{reg.raw_value} ({reg.display_value})"
                     )
+
+        if frame.crc_ok:
+            self._refresh_audited_diagnostics(frame.registers)
 
         # Display-HMI: 1012 (Sollmodus) und 2012 (Ist-/Betriebsstatus) verwenden
         # unterschiedliche Codetabellen. Ein früherer Diagnose-Fallback 1012 -> 2012
@@ -8153,8 +8650,14 @@ class MainWindow(QMainWindow):
         return self._control_capability(registers)
 
     def control_can_write(self, *registers):
-        if any(register in (2019, 2034) for register in registers):
-            return ControlCapability(False, "Kontakt-/Lastausgangsstatus ist read-only.")
+        for register in registers:
+            definition = self.regmap.get(register).metadata or {}
+            if definition.get("write_allowed") is False:
+                return ControlCapability(False, f"Register {register} ist nur lesbar.")
+            if definition.get("byte_fields"):
+                return ControlCapability(False, f"Register {register}: Bytefeld im Registerdialog auswählen.")
+            if definition.get("write_backends") and self.control_transport() not in definition["write_backends"]:
+                return ControlCapability(False, f"Register {register} ist nur über Standard-Modbus schreibbar.")
         if 2133 in registers:
             return ControlCapability(False, "SG Status ist read-only.")
         if 8801 in registers and self.control_transport() != "standard_modbus":
@@ -8256,6 +8759,17 @@ class MainWindow(QMainWindow):
         cached_rows = {r.get("code"): dict(r) for r in self.cloud_last_rows}
         cached_rows.update({r.get("code"): dict(r) for r in rows if isinstance(r, dict)})
         self.cloud_last_rows = list(cached_rows.values())
+        diagnostic_context = {}
+        diagnostic_codes = {"H30": 1036, "Z01": 1069, "DP1": 1387, "Fault6": 2086, "Fault8": 2088, "DP5": 2179}
+        for row in rows:
+            if (not isinstance(row, dict) or not row.get("supported")
+                    or any(row.get(flag) for flag in ("stale", "cached", "currentEmpty"))):
+                continue
+            code = row.get("code", "")
+            if addr := diagnostic_codes.get(code):
+                value = translate_cloud_value(code, row.get("value"), cloud_hint=cloud_hint(code), live_metadata=row).raw
+                if isinstance(value, (int, float)):
+                    diagnostic_context[addr] = value
         show_cloud_only = True
         changed_regs: list[int] = []
         value_changed_regs: list[int] = []
@@ -8269,11 +8783,17 @@ class MainWindow(QMainWindow):
         self._suppress_name_resize = True
         try:
             for row in rows:
-                if not isinstance(row, dict) or not row.get("supported"):
+                if not isinstance(row, dict):
                     continue
                 code = str(row.get("code", "")).strip()
                 if not code or code in seen_cloud_codes:
                     continue
+                supported = bool(row.get("supported"))
+                if not supported:
+                    previous_address = cloud_modbus_register(code)
+                    if (previous_address not in self.cloud_overlay_by_reg
+                            or not self.register_defs.get(str(previous_address), {}).get("availability")):
+                        continue
                 seen_cloud_codes.add(code)
                 hint = cloud_hint(code)
                 reg_no, local_code, validation_error = self._validated_cloud_modbus_register(code, hint)
@@ -8297,8 +8817,10 @@ class MainWindow(QMainWindow):
                     continue
                 seen_registers.add(reg_no)
                 has_local_register = self._has_local_register_entry(reg_no)
-                value = row.get("value", "")
-                translated = translate_cloud_value(code, value, self.register_defs.get(str(reg_no), {}), hint, row)
+                value = row.get("value", "") if supported else None
+                translated = translate_cloud_value(
+                    code, value, self.register_defs.get(str(reg_no), {}), hint, row, context=diagnostic_context,
+                )
                 info = {
                     "code": code,
                     "value": translated.display,
@@ -8326,10 +8848,10 @@ class MainWindow(QMainWindow):
                     value_changed_regs.append(reg_no)
                 self.cloud_overlay_by_reg[reg_no] = info
                 changed_regs.append(reg_no)
-                if reg_no == 2034 and not self._has_local_register_entry(reg_no):
+                if reg_no == 2034 and isinstance(translated.raw, int) and not has_local_register:
                     if self.contact_dialog is not None and self.contact_dialog.isVisible() and self.control_transport() != "cloud":
                         self.contact_dialog.set_value(int(translated.raw))
-                if reg_no == 2019 and not self._has_local_register_entry(reg_no):
+                if reg_no == 2019 and isinstance(translated.raw, int) and not has_local_register:
                     if self.load_output_dialog is not None and self.load_output_dialog.isVisible() and self.control_transport() != "cloud":
                         self.load_output_dialog.set_value(int(translated.raw), "Cloud-Fallback")
                 if show_cloud_only and not has_local_register and (old_info.get("value") != info["value"] or reg_no not in self.table_rows):
@@ -8394,6 +8916,12 @@ class MainWindow(QMainWindow):
         for reg_no, info in self.cloud_overlay_by_reg.items():
             info["stale"] = True
             info["metadata"] = {**info.get("metadata", {}), "stale": True, "cached": True}
+            if self.register_defs.get(str(reg_no), {}).get("availability"):
+                info["engineering_value"] = None
+                info["value"] = "Nicht verfügbar (veraltet)"
+                if self._is_cloud_only_register(reg_no):
+                    self.latest_regs[reg_no].display_value = info["value"]
+                    self.latest_regs[reg_no].cloud_value = None
             if self._is_cloud_only_register(reg_no):
                 self.register_change_highlights.discard(reg_no)
                 self.register_flash_tokens.pop(reg_no, None)
@@ -8470,6 +8998,8 @@ class MainWindow(QMainWindow):
         if self._is_cloud_only_register(reg_no):
             item = self.register_table.item(row, 7)
             if item is not None:
+                if self.register_defs.get(str(reg_no), {}).get("availability"):
+                    item.setText(str(cloud_info.get("value", "Nicht verfügbar")))
                 item.setToolTip(str(cloud_info.get("value", "")) + (
                     "\nZuletzt bekannter Cloudwert – keine aktuelle Messung." if cloud_info.get("stale") else ""))
         if self._is_cloud_only_register(reg_no):
@@ -9337,6 +9867,8 @@ class MainWindow(QMainWindow):
     def _check_pending_read_timeouts(self) -> None:
         now = time.time()
         for req in list(getattr(self, "pending_read_requests", []) or []):
+            if req.get("tcp_queued") and now - req.get("time", now) < 60:
+                continue
             if req.get("scheduler") and not req.get("timeout_reported"):
                 continue  # The scheduler owns the only transport-started deadline.
             timeout_s = self._pending_read_timeout_s(req)
@@ -9346,6 +9878,8 @@ class MainWindow(QMainWindow):
                 self.pending_read_requests.remove(req)
             except ValueError:
                 continue
+            if packed_write := req.get("packed_write"):
+                packed_write[-1]("Keine frische Antwort. Schreibauftrag abgebrochen.")
             scheduler = getattr(self, "warmlink_read_scheduler", None)
             if req.get("scheduler") and scheduler:
                 scheduler.complete(req, timeout=True)
@@ -9372,6 +9906,8 @@ class MainWindow(QMainWindow):
                 force=True,
             )
             req_label = str(req.get("label", ""))
+            if req_label == "Auto-Poll Start" and self.live_poll_timer.isActive():
+                self.live_poll_next.start(250)
             if req_label.startswith("manuelles Popup") and self.manual_register_dialog is not None and self.manual_register_dialog.isVisible():
                 try:
                     self.manual_register_dialog.show_read_timeout(addr, qty)
@@ -9388,6 +9924,7 @@ class MainWindow(QMainWindow):
             timer_labels = {
                 getattr(OnOffTimerEditorDialog, "TIMER_READ_LABEL_SILENT", "Silentmodus Timer 1244-1249"),
                 getattr(OnOffTimerEditorDialog, "TIMER_READ_LABEL_ONOFF", "WP Ein/Aus Timer 1256-1270"),
+                OnOffTimerEditorDialog.TIMER_READ_LABEL_CIRCULATION,
             }
             if req_label in timer_labels:
                 timer_dialog = getattr(self, "onoff_timer_dialog", None)
@@ -9441,10 +9978,14 @@ class MainWindow(QMainWindow):
             if active is None:
                 self.warmlink_read_scheduler.unmatched_response(int(frame.slave_addr), len(frame.payload))
         for req in requests:
+            if getattr(frame, "transaction_id", None) is not None and frame.request_context is not req:
+                continue
             if int(req["slave_addr"]) != int(frame.slave_addr):
                 continue
             quantity = int(req["quantity"])
             if len(frame.payload) != quantity * 2:
+                continue
+            if req.get("packed_write") and not req.get("packed_sent"):
                 continue
             start_addr = int(req["addr"])
             frame.typ = start_addr
@@ -9506,6 +10047,24 @@ class MainWindow(QMainWindow):
                 controller.local_response(req, frame.registers, time.monotonic())
             self._check_endblock_signature(frame, start_addr)
             self.pending_read_requests.remove(req)
+            if req_label == "Auto-Poll Start" and self.live_poll_timer.isActive():
+                self.live_poll_next.start(250)
+            if packed_write := req.get("packed_write"):
+                position, byte, expected_context, report = packed_write
+                requested_slave = req["requested_slave_addr"]
+                if (expected_context != self.control_context()
+                        or self._wire_slave_addr(requested_slave) != frame.slave_addr
+                        or self._is_firmware_capture_mode()):
+                    report("Verbindung oder Teilnehmer geändert. Schreiben abgebrochen.")
+                else:
+                    raw = frame.registers[0].raw_value
+                    value = update_register_byte(self.regmap.get(start_addr), raw, position, byte)
+                    if value == raw:
+                        report("Bytefeld bereits auf dem gewünschten Wert.")
+                    else:
+                        self._send_validated_register_write(start_addr, value, requested_slave,
+                                                            f"Popup Register {start_addr}", 0, packed=True)
+                        report("Schreibauftrag gesendet.")
             if req.get("scheduler"):
                 self.warmlink_read_scheduler.complete(req)
                 self._warmlink_recovery_attempts = 0
@@ -9524,6 +10083,7 @@ class MainWindow(QMainWindow):
             if req_label in {
                 getattr(OnOffTimerEditorDialog, "TIMER_READ_LABEL_SILENT", "Silentmodus Timer 1244-1249"),
                 getattr(OnOffTimerEditorDialog, "TIMER_READ_LABEL_ONOFF", "WP Ein/Aus Timer 1256-1270"),
+                OnOffTimerEditorDialog.TIMER_READ_LABEL_CIRCULATION,
             }:
                 timer_dialog = getattr(self, "onoff_timer_dialog", None)
                 if timer_dialog is not None and timer_dialog.isVisible():
@@ -9639,18 +10199,38 @@ class MainWindow(QMainWindow):
 
     @Slot(int, int, int)
     def _on_warmlink_read_sent(self, addr, quantity, slave):
+        for request in self.pending_read_requests:
+            if (request.get("packed_write")
+                    and (request["wire_addr"], request["quantity"], request["slave_addr"]) == (addr, quantity, slave)):
+                request["packed_sent"] = True
+                request["time"] = time.time()
+                return
         scheduler = getattr(self, "warmlink_read_scheduler", None)
         if scheduler:
             scheduler.sent(addr, quantity, slave)
 
     @Slot(int, int, int, str)
     def _on_warmlink_read_failed(self, addr, quantity, slave, error):
+        for request in self.pending_read_requests:
+            if (request.get("packed_write")
+                    and (request["wire_addr"], request["quantity"], request["slave_addr"]) == (addr, quantity, slave)):
+                self.pending_read_requests.remove(request)
+                request["packed_write"][-1]("Lesen fehlgeschlagen. Schreibauftrag abgebrochen.")
+                return
         scheduler = getattr(self, "warmlink_read_scheduler", None)
         if scheduler and scheduler.active and scheduler.key(scheduler.active) == (slave, addr, quantity):
             self._warmlink_queue_log("WARMLINK READ send failed: " + error)
             request = scheduler.active
             self._warmlink_read_timeout(request)
             scheduler.complete(request, timeout=True)
+
+    def _on_modbus_tcp_failed(self, request, error):
+        if any(item is request for item in self.pending_read_requests):
+            request["tcp_queued"] = False
+            request["time"] = time.time() - self._pending_read_timeout_s(request) - 1
+            self._check_pending_read_timeouts()
+        else:
+            self.pending_write_requests[:] = [item for item in self.pending_write_requests if item is not request]
 
     def _warmlink_read_timeout(self, request):
         request["timeout_reported"] = True
@@ -9676,6 +10256,10 @@ class MainWindow(QMainWindow):
             self._start_display_reboot_snapshot(source_label=(label or f"Read {addr}/{quantity}"), force=False)
             return
         frame, wire_addr, wire_slave, note = self._build_read_frame_for_backend(addr, quantity, slave_addr)
+        if any(req.get("packed_write") and req["slave_addr"] == wire_slave and req["quantity"] == quantity
+               for req in self.pending_read_requests):
+            self._log("Leseanfrage zurückgestellt, solange das Bytefeld-Register gelesen wird.")
+            return None
         note_text = f", {note}" if note else ""
         if self.current_backend_key() == "display_modbus" and int(slave_addr) != int(wire_slave):
             note_text += f", Display-Unit aus Einstellungen verwendet: Eingabe 0x{int(slave_addr):02X} -> TX 0x{wire_slave:02X}"
@@ -9778,7 +10362,16 @@ class MainWindow(QMainWindow):
                     "wird durch den laufenden Reader/Parser verarbeitet.",
                     level=7, force=True,
                 )
-        io_worker.enqueue_read(wire_addr, quantity, slave_addr=wire_slave, post_delay_ms=delay_ms)
+        tcp_read = getattr(io_worker, "transport", "") == MODBUS_TCP
+        if tcp_read:
+            read_request["tcp_queued"] = True
+            queued = io_worker.enqueue_read(wire_addr, quantity, slave_addr=wire_slave,
+                                            post_delay_ms=delay_ms, request_context=read_request)
+            if queued is False:
+                self.pending_read_requests.remove(read_request)
+                return None
+        else:
+            io_worker.enqueue_read(wire_addr, quantity, slave_addr=wire_slave, post_delay_ms=delay_ms)
         return read_request if not routed_to_aux_display else None
 
     # V0.2.38: alter GUI-interner Display-Init-Pfad entfernt. Display-Init läuft nur noch über DisplayKnownReadController.
@@ -9830,7 +10423,7 @@ class MainWindow(QMainWindow):
         if backend == "standard_modbus":
             self.standard_modbus_init_controller.start(slave_addr=slave_addr, pause_ms=pause_ms)
         else:
-            self.warmlink_init_controller.start(slave_addr=slave_addr, pause_ms=pause_ms)
+            self.warmlink_init_controller.start(slave_addr=DEFAULT_BUS_ADDR, pause_ms=pause_ms)
         return
 
     # V0.2.38: alter generischer Init-Timerpfad entfernt. Warmlink/Standard/Display nutzen eigene Controller.
@@ -10863,12 +11456,16 @@ class MainWindow(QMainWindow):
         if getattr(frame, "mode", "") != "write-response":
             return False
         for req in list(getattr(self, "pending_write_requests", []) or []):
+            if getattr(frame, "transaction_id", None) is not None and frame.request_context is not req:
+                continue
             if int(req.get("slave_addr", -1)) != int(getattr(frame, "slave_addr", -2)):
                 continue
             if int(req.get("wire_addr", -1)) != int(getattr(frame, "typ", -2)):
                 continue
             qty = int(getattr(frame, "length_field", 1) or 1)
             if qty != int(req.get("quantity", 1)):
+                continue
+            if req.get("packed") and (frame.func != 6 or get_write_value(frame.payload) != req["value"]):
                 continue
             try:
                 self.pending_write_requests.remove(req)
@@ -11765,6 +12362,31 @@ class MainWindow(QMainWindow):
         self._log("DISPLAY Bedienwert fix9 FEHLGESCHLAGEN: kein sicherer Master-Read/keine Zielwert-Übernahme gesehen.")
         self._display_user_value_complete_current(False)
 
+    def write_packed_register_field(self, addr, position, byte, slave_addr, report):
+        info = self.regmap.get(addr)
+        validate_byte_field(info, position, byte)
+        context = self.control_context()
+        if self._is_firmware_capture_mode():
+            raise ValueError("Firmware-Capture aktiv. Schreiben ist gesperrt.")
+        if context.transport not in (info.metadata or {}).get("write_backends", ()) or not context.local_worker:
+            raise ValueError("Bytefeld nur über verbundenes Standard-Modbus schreibbar.")
+        wire_slave = self._wire_slave_addr(slave_addr)
+        if not 1 <= wire_slave <= 247:
+            raise ValueError("Für Bytefelder muss ein einzelner Modbus-Teilnehmer ausgewählt sein.")
+        if any(req["slave_addr"] == wire_slave and req["quantity"] == 1 for req in self.pending_read_requests):
+            raise ValueError("Lesen für diesen Teilnehmer läuft bereits. Bitte erneut versuchen.")
+        for req in list(self.pending_write_requests):
+            if req.get("packed") and req["slave_addr"] == wire_slave and req["addr"] == addr:
+                if time.time() - req["time"] < 15:
+                    raise ValueError("Für dieses Register läuft bereits ein Schreibauftrag.")
+                self.pending_write_requests.remove(req)
+        request = self.send_read_request(addr, 1, slave_addr, label=f"Bytefeld Register {addr}")
+        if request is None:
+            raise ValueError("Aktueller Registerwert konnte nicht angefordert werden.")
+        request["requested_slave_addr"] = slave_addr
+        request["packed_write"] = position, byte, context, report
+        report("Lese aktuelles Registerwort …")
+
     def send_register_write(self, addr: int, value: int, slave_addr: int = DEFAULT_BUS_ADDR, label: str = "", delay_ms: int = 0):
         if self.current_backend_key() == "display_modbus" and getattr(self, "display_fake_reboot_state", {}).get("active"):
             self._log("WRITE nicht gesendet: Display-Synchronisation läuft.")
@@ -11776,7 +12398,14 @@ class MainWindow(QMainWindow):
         # Aufrufer wie Restore und das manuelle Popup liefern bewusst RAW-Werte
         # und umgehen deshalb teilweise parse_register_write_value().
         addr = int(addr)
-        value = validate_register_write_value(int(value), self.regmap.get(addr)) & 0xFFFF
+        info = self.regmap.get(addr)
+        backends = (info.metadata or {}).get("write_backends")
+        if backends and self.current_backend_key() not in backends:
+            raise ValueError(f"Register {addr} ist nur über Standard-Modbus schreibbar.")
+        value = validate_register_write_value(int(value), info) & 0xFFFF
+        return self._send_validated_register_write(addr, value, slave_addr, label, delay_ms)
+
+    def _send_validated_register_write(self, addr, value, slave_addr, label, delay_ms, *, packed=False):
         # fix9: Im Display-Backend werden bekannte Parameterpaket-Nutzwerte wie echte
         # Display-Bedienung geschrieben: Reg 1012 -> 23F4, ACK-gesteuert, ohne Extra-Dialog.
         if self._queue_display_param_user_write_from_normal(addr, value, slave_addr, label=label, delay_ms=delay_ms):
@@ -11796,8 +12425,9 @@ class MainWindow(QMainWindow):
         if io_worker is None:
             self._log("WRITE nicht gesendet: keine aktive Verbindung / kein aktiver Worker.")
             return
+        request = None
         if label:
-            self.pending_write_requests.append({
+            request = {
                 "slave_addr": int(wire_slave),
                 "requested_slave_addr": int(slave_addr),
                 "addr": int(addr),
@@ -11806,10 +12436,14 @@ class MainWindow(QMainWindow):
                 "value": int(value) & 0xFFFF,
                 "label": str(label),
                 "time": time.time(),
-            })
+                "packed": packed,
+            }
+            self.pending_write_requests.append(request)
             if len(self.pending_write_requests) > 100:
                 del self.pending_write_requests[:len(self.pending_write_requests) - 100]
-        io_worker.enqueue_write(wire_addr, value, slave_addr=wire_slave, post_delay_ms=delay_ms, write_single=self._write_single_for_backend())
+        io_worker.enqueue_write(wire_addr, value, slave_addr=wire_slave, post_delay_ms=delay_ms,
+                                write_single=self._write_single_for_backend(),
+                                **({"request_context": request} if getattr(io_worker, "transport", "") == MODBUS_TCP else {}))
 
     def show_write_frame(self):
         try:

@@ -80,6 +80,12 @@ In FoxAir Control findest du dafür die **AT-Kompensation**. Dort kannst du die 
 
 Wichtig ist, nach einer Änderung zu prüfen, ob die neuen Werte tatsächlich übernommen wurden und welcher **aktuelle Sollwert** daraus entsteht. Eine aktive Heizkurve kann dafür sorgen, dass der wirksame Sollwert von dem ursprünglich manuell eingestellten Wert abweicht.
 
+## Weitere Einflussgrößen in V3.5
+
+- **R80 / 1464** und **R81 / 1465** können eine außentemperaturabhängige Heizabschaltung bewirken. R81 = 0 deaktiviert diese Funktion; ansonsten muss die Außentemperatur für die eingestellte Prüfzeit (Minuten) an bzw. über R80 liegen. Die Rückkehr wird bei R80 minus 3 K oder darunter ebenfalls zeitlich qualifiziert. Warmwasser bleibt grundsätzlich möglich.
+- **R84 / 1491** überspringt das Heizwasser-Sollwertzeitprogramm. Andere Zeitprogramme, Heizkurve und unabhängige Korrekturen bleiben wirksam.
+- Für Anlagen mit zwei Zonen gibt es eine eigene Heizkurve für Zone 2 (Z17). Details und Raumtemperaturkompensation: [Zonenregelung](zonenregelung.md).
+
 ## Warum startet die Wärmepumpe nicht oder heizt anders als erwartet?
 
 Prüfe zunächst diese Punkte:

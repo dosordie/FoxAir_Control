@@ -275,8 +275,9 @@ class SGReadyEditorDialog(QDialog):
             elif reg_no == 2133:
                 label = sg_status_description(int(self.sg_mode_combo.currentData()), raw)
                 self.sg_status_label.setText(f"{raw} - {label}")
+                if self._sg_status_read_pending:
+                    self.status_label.setText("SG Ready / SG Status erfolgreich gelesen.")
                 self._sg_status_read_pending = False
-                self.status_label.setText("SG Ready / SG Status erfolgreich gelesen.")
         finally:
             self._programmatic = False
         if should_flash:

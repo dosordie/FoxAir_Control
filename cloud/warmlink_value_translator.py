@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import Any, Mapping
 
-from core.foxair_phnix_core import decode_contact_bits
+from core.foxair_phnix_core import decode_contact_bits, unavailable_register_value
 from cloud.metadata import resolve_cloud_unit
+from cloud.register_resolver import resolve_cloud_field
 
 
 @dataclass(frozen=True)
@@ -19,7 +21,7 @@ class ActiveBit:
 @dataclass(frozen=True)
 class TranslatedCloudValue:
     original: Any
-    raw: int | float | str
+    raw: int | float | str | None
     display: str
     hex: str = ""
     active_bits: tuple[ActiveBit, ...] = field(default_factory=tuple)
@@ -70,21 +72,33 @@ def translate_cloud_value(
     register_definition: Mapping[str, Any] | None = None,
     cloud_hint: Mapping[str, Any] | None = None,
     live_metadata: Mapping[str, Any] | None = None,
+    *,
+    context: Mapping[int, int | float] | None = None,
 ) -> TranslatedCloudValue:
     """Return a structured display value without duplicating register metadata."""
     definition = register_definition or {}
     hint = cloud_hint or {}
     live = live_metadata or {}
+    field = resolve_cloud_field(cloud_code, hint) if hint.get("field_register") else {}
+    if value in (None, "") or (definition.get("availability") and live.get("currentEmpty")):
+        return TranslatedCloudValue(value, None, "Nicht verfügbar")
     binary = str(live.get("dataType") or live.get("dataTypeAi") or hint.get("cloud_dataType") or hint.get("dataType") or "").upper() in {"BINARY", "BITWORD16"}
     try:
         raw = parse_cloud_number(value, binary=binary)
     except (TypeError, ValueError):
         return TranslatedCloudValue(value, str(value), str(value))
+    if isinstance(raw, float) and not math.isfinite(raw):
+        return TranslatedCloudValue(value, None, "Ungültiger Messwert")
+    if definition.get("availability"):
+        if any(live.get(flag) for flag in ("stale", "cached")):
+            return TranslatedCloudValue(value, None, "Nicht verfügbar (veraltet)")
+        if reason := unavailable_register_value(definition, raw, context, engineering=True):
+            return TranslatedCloudValue(value, None, reason)
 
     if isinstance(raw, int) and str(hint.get("dataType") or "").upper() == "BITWORD16":
         raw &= 0xFFFF
 
-    maps = (hint.get("write_values"), hint.get("value_map"), definition.get("value_map"))
+    maps = (hint.get("write_values"), hint.get("value_map"), (field or definition).get("value_map"))
     for values in maps:
         if not isinstance(values, Mapping):
             continue
@@ -97,7 +111,7 @@ def translate_cloud_value(
     if isinstance(raw, int) and (dtype == "BITFIELD" or isinstance(bit_map, Mapping)):
         active: list[ActiveBit] = []
         if cloud_code == "S01~S10":
-            for bit, bit_value, name, state, _meaning in decode_contact_bits(raw):
+            for bit, bit_value, name, state, _meaning in decode_contact_bits(raw, definition or None):
                 if state == "Ein":
                     active.append(ActiveBit(bit, name, "EIN"))
         else:

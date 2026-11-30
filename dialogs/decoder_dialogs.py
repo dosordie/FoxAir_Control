@@ -161,7 +161,7 @@ class ContactDecoderDialog(_CloudWordDecoderMixin, QDialog):
             self._apply_contact_row_background(bit, current_bit, current is not None)
 
         for delay_ms, color in FLASH_CHANGED_ROW_FADE_STEPS:
-            QTimer.singleShot(delay_ms, lambda c=color: apply_flash_step(c))
+            QTimer.singleShot(delay_ms, self.table, lambda c=color: apply_flash_step(c))
 
         def clear_flash() -> None:
             if self._flash_tokens.get(bit) != token:
@@ -171,7 +171,7 @@ class ContactDecoderDialog(_CloudWordDecoderMixin, QDialog):
             current = self._last_value
             current_bit = ((int(current) >> bit) & 1) if current is not None else bit_value
             self._apply_contact_row_background(bit, current_bit, current is not None)
-        QTimer.singleShot(FLASH_CHANGED_ROW_MS, clear_flash)
+        QTimer.singleShot(FLASH_CHANGED_ROW_MS, self.table, clear_flash)
 
     def set_value(self, value: Optional[int]):
         value = parse_cloud_word(value)

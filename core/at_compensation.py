@@ -48,9 +48,9 @@ def linear_write_plan(slope: float, offset: float) -> tuple[tuple[int, int], ...
     return ((1234, encode_temp1(slope)), (1235, encode_temp1(offset)))
 
 
-def seven_point_write_plan(targets: dict[int, float]) -> tuple[tuple[int, int], ...]:
+def seven_point_write_plan(targets: dict[int, float], points=AT_SEVEN_POINT_REGISTERS) -> tuple[tuple[int, int], ...]:
     """Return the seven curve writes in firmware point order."""
-    return tuple((register, encode_temp1(targets[register])) for _at, register in AT_SEVEN_POINT_REGISTERS)
+    return tuple((register, encode_temp1(targets[register])) for _at, register in points)
 
 
 def calculate_seven_point_target(
@@ -69,3 +69,30 @@ def calculate_seven_point_target(
             value = left_value + fraction * (right_value - left_value)
             break
     return max(float(minimum), min(float(maximum), value))
+
+
+AT_ZONE2_SEVEN_POINT_REGISTERS = tuple(zip(
+    (at for at, _register in AT_SEVEN_POINT_REGISTERS),
+    (1381, 1382, 1383, 1079, 1384, 1385, 1386),
+))
+AT_ZONE2_MODE = 1077
+AT_ZONE2_SLOPE = 1078
+AT_ZONE2_OFFSET = 1079
+AT_ZONE2_MIN = 1164
+AT_ZONE2_MAX = 1135
+AT_ZONE2_OUTDOOR = 2048
+AT_ZONE2_TARGET = 2165
+AT_ZONE2_WRITE_BACKENDS = ("standard_modbus", "warmlink_raw")
+# WarmLink reports the shared 0 °C point separately from the CP2 values.
+AT_ZONE2_CLOUD_POINTS = (
+    "CP2-1", "CP2-2", "CP2-3", "Zone 2 Curve Offset", "CP2-5", "CP2-6", "CP2-7",
+)
+AT_ZONE2_CLOUD_CODES = ("Z17", "Zone 2 Water Target", "Zone 2 Cure Slope", *AT_ZONE2_CLOUD_POINTS,
+                       "R10", "Z15", "T04")
+# Distinct response lengths identify the requests even on RTU, where the
+# response does not carry its starting address.
+AT_ZONE2_READ_BLOCKS = ((1076, 4), (1381, 6), (1164, 3), (1134, 2), (AT_ZONE2_OUTDOOR, 1), (2163, 5))
+AT_ZONE2_LIVE_REGISTERS = frozenset(
+    (AT_ZONE2_MODE, AT_ZONE2_SLOPE, AT_ZONE2_MIN, AT_ZONE2_MAX, AT_ZONE2_OUTDOOR, AT_ZONE2_TARGET,
+     *(register for _outdoor, register in AT_ZONE2_SEVEN_POINT_REGISTERS))
+)

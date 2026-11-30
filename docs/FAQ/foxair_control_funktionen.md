@@ -19,6 +19,8 @@ Praktische Funktionen sind beispielsweise **Suchen und Filtern**, das Lesen beka
 
 ![Hauptfenster mit erweiterten Werten](../screenshots/Screenshot%20Fox_main2.png)
 
+Unter **Programm-Einstellungen → Allgemein → Auto-Poll** kann die automatische lokale Statusabfrage aktiviert werden (Intervall 5–3600 Sekunden). Pro Zyklus werden zwei Blöcke mit je 90 Registern nacheinander gelesen: 2001–2090 und 2091–2180. Dies ist vom Cloud-Polling unabhängig. Auf gemeinsam genutzten RS485-Bussen können aktive Abfragen mit anderen Teilnehmern kollidieren.
+
 ## Wärmepumpe steuern
 
 Über einen eigenen Steuerungsdialog können unterstützte Funktionen ausgeführt werden, beispielsweise:
@@ -43,6 +45,8 @@ Der Dialog für die Außentemperaturkompensation bietet bei unterstützter Firmw
 
 Mit **v0.4.0** wurden insbesondere die Cloud-Funktionen für die 7-Punkt-Kurve erweitert. Die Kurvenwerte können bei entsprechend unterstützter Anlage auch über WarmLink eingelesen und geändert werden.
 
+Die AT-Kompensation bietet außerdem einen eigenen Reiter für **Zone 2** mit linearer oder 7-Punkt-Kurve. Lesen und Schreiben der Zone-2-Einstellungen erfolgen über Standard- oder LTE-Modbus; Cloudwerte für Zone 2 dienen der Vorschau, nicht als neue Cloud-Schreibfreigabe. Die Zone-1-Cloudfunktionen bleiben davon unberührt.
+
 ![Dialog für AT-Kompensation](../screenshots/Screenshot%20Fox_AT.png)
 
 Für die grundsätzliche Funktionsweise siehe [Heizungsregelung und Heizkurve](regelung_heizkurve.md).
@@ -64,6 +68,7 @@ FoxAir Control besitzt eigene Dialoge für die Zeitsteuerung, unter anderem:
 - **Ein-/Ausschaltzeiten** der Wärmepumpe
 - **Betriebsart-Timer 1–6**
 - **Silentmodus-Timer**
+- **Warmwasser-Zirkulation:** drei zusätzliche Zeitfenster (Standard-Modbus oder WarmLink RAW; keine neue Cloud-Schreibfreigabe)
 
 Die Timer lassen sich nicht nur als unübersichtliche Registerwerte, sondern als zusammengehörige Einstellungen ansehen und bearbeiten.
 
