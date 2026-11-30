@@ -303,7 +303,7 @@ Verlauf und Export behalten die bisherigen virtuellen IDs und Originalrohwörter
 | --- | --- |
 | 1017 | „Unbekannter Parameter“; aus automatischem Backup/Restore ausgeschlossen, auch beim Laden alter Backup-Dateien. Logoauswahl ist 1026/H39. Vorhandene manuelle Schreibrechte werden nicht erweitert. |
 | 1193/1194 | Temperaturparameter R40/R41, Funktion unbekannt; TEMP1 und historischer60 °C-Grenzhinweis bleiben erhalten |
-| 1381–1386 | „AT-Kurve Zone 2 – Stützpunkt 1–6“, bestätigt als gemeinsame Kennlinienfamilie; endgültige AT-Stützstellen und versionsabhängige Skalierung offen, daher unsigned RAW ohne Einheit |
+| 1381–1386 | Zone-2-Stützpunkte bei −20/−10/−5/+5/+10/+20 °C. Die Zuordnung und 0,1-°C-Skalierung wurden in V3.5 nachgeprüft. Der 0-°C-Punkt liegt in 1079. [V3.5-Nachaudit](warmlink_register_audit_v35.md#at-kurve-der-zone-2) |
 | 1422 | Remote-Kompressor-Frequenzobergrenze (%), Default 70; wirksam im durch 2152 Bit 4 aktivierten Pfad. 0/>100 werden dort wie 100 % behandelt; keine neuen Schreibgrenzen |
 | 1424 | Remote-Preset Heiz-Wassersollwert-Anhebung; RAW 20 beobachtet, physische Skalierung offen |
 | 1430 | Freigabe Warmlink-8055-Heizboost; 0 sperrt dieses zusätzliche Gate. Engineering-Metadaten bleiben erhalten. |

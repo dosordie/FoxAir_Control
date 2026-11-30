@@ -3033,11 +3033,11 @@
     "source": "FW3.3 Reverse Engineering"
   },
   "2137": {
-    "description": "Elektrische WP-/Inverterleistung ohne Zusatzanteil; RAW / 10 = kW; kein bloßer Spiegel von 2054.",
+    "description": "Elektrische WP-/Inverterleistung; RAW / 10 = kW; kein bloßer Spiegel von 2054.",
     "source": "FW3.3 Reverse Engineering"
   },
   "2138": {
-    "description": "Thermische WP-Leistung ohne Zusatzanteil; RAW / 10 = kW; kein bloßer Spiegel von 2059.",
+    "description": "Thermische WP-Leistung; RAW / 10 = kW; kein bloßer Spiegel von 2059.",
     "source": "FW3.3 Reverse Engineering"
   },
   "2178": {

@@ -67,7 +67,10 @@ from core.sg_ready import SG_LOCAL_WRITE_INTERVAL_MS
 from core.at_compensation import (
     AT_LIVE_REGISTERS,
     AT_CLOUD_READ_CODES,
-    AT_ZONE2_CLOUD_CODES, AT_ZONE2_CLOUD_POINTS, AT_ZONE2_READ_BLOCKS, AT_ZONE2_LIVE_REGISTERS,
+    AT_ZONE2_CLOUD_CODES, AT_ZONE2_CLOUD_POINTS, AT_ZONE2_LIVE_REGISTERS,
+    AT_ZONE2_MAX, AT_ZONE2_MIN, AT_ZONE2_MODE, AT_ZONE2_OFFSET, AT_ZONE2_OUTDOOR,
+    AT_ZONE2_READ_BLOCKS, AT_ZONE2_SEVEN_POINT_REGISTERS, AT_ZONE2_SLOPE, AT_ZONE2_TARGET,
+    AT_ZONE2_WRITE_BACKENDS,
     AT_MODE_VALUES,
     AT_READ_BLOCKS,
     AT_SEVEN_POINT_REGISTERS,
@@ -3718,20 +3721,22 @@ class CommunicationSettingsDialog(QDialog):
         self.init_pause_spin.setToolTip("Pause zwischen den Blöcken für 'Alle bekannten Register lesen'.")
         general_form.addRow("Alle Register lesen - Pause:", self.init_pause_spin)
 
-        self.live_poll_cb = QCheckBox("Livewerte 20xx zyklisch lesen")
+        self.live_poll_cb = QCheckBox("Statusregister zyklisch lesen")
         self.live_poll_cb.setChecked(bool(main_window.settings.get("auto_poll_live_values", False)))
-        self.live_poll_cb.setToolTip("Liest zyklisch die Live-/Diagnoseblöcke ab 2001/2091.")
+        self.live_poll_cb.setToolTip("Standard-Modbus liest pro Intervall je 90 Register ab 2001 und 2091 nacheinander.")
         self.live_poll_interval_spin = QSpinBox()
         self.live_poll_interval_spin.setRange(5, 3600)
         self.live_poll_interval_spin.setValue(int(main_window.settings.get("live_poll_interval_s", 30)))
         self.live_poll_interval_spin.setSuffix(" s")
+        self.live_poll_interval_spin.setEnabled(self.live_poll_cb.isChecked())
+        self.live_poll_cb.toggled.connect(self.live_poll_interval_spin.setEnabled)
         live_poll_row = QWidget()
         live_poll_layout = QHBoxLayout(live_poll_row)
         live_poll_layout.setContentsMargins(0, 0, 0, 0)
         live_poll_layout.addWidget(self.live_poll_cb)
         live_poll_layout.addWidget(self.live_poll_interval_spin)
         live_poll_layout.addStretch(1)
-        general_form.addRow("Auto-Poll:", live_poll_row)
+        connection_form.addRow("Auto-Poll:", live_poll_row)
 
         self.tab_auto_poll_cb = QCheckBox("Parameterblock im Einstellfenster zyklisch lesen")
         self.tab_auto_poll_cb.setChecked(bool(main_window.settings.get("tab_auto_poll", False)))
@@ -3821,7 +3826,7 @@ class CommunicationSettingsDialog(QDialog):
                 widget.setToolTip(self._comm_widget_tooltips.get(widget, ""))
 
     def _apply_communication_lock_state(self):
-        self._set_comm_widgets_locked(bool(getattr(self.main_window, "connected", False)))
+        self._set_comm_widgets_locked(bool(self.main_window.connected or self.main_window.thread))
         self._update_connection_actions()
 
     def _update_connection_actions(self):
@@ -3992,7 +3997,7 @@ class CommunicationSettingsDialog(QDialog):
         super().accept()
 
     def _apply_changes(self):
-        comm_locked = bool(self.main_window.connected)
+        comm_locked = bool(self.main_window.connected or getattr(self.main_window, "thread", None))
         communication_changed = (
             not comm_locked
             and self._communication_fields_snapshot() != self._initial_communication
@@ -4734,6 +4739,8 @@ class ATCompensationDialog(QDialog):
         self.setWindowIcon(main_window.windowIcon())
         self.cloud_request = None
         self._zone2_cloud_values = {}
+        self._zone2_values = {}
+        self._zone2_loaded = set()
         self.finished.connect(lambda *_args: self._cancel_cloud_read())
         self.cloud_read_timer = QTimer(self)
         self.cloud_read_timer.setSingleShot(True)
@@ -4780,76 +4787,12 @@ class ATCompensationDialog(QDialog):
         outer.addWidget(self.status_label)
         self.at_tabs = QTabWidget()
         outer.addWidget(self.at_tabs)
-        main_page = QWidget()
-        self.at_tabs.addTab(main_page, "Zone 1")
-        layout = QVBoxLayout(main_page)
-
-        mode_row = QHBoxLayout()
-        mode_row.addWidget(QLabel("Modus (H36 / Register 1236):"))
-        self.mode_combo = QComboBox()
-        self.mode_combo.addItem("Aus", 0)
-        self.mode_combo.addItem("Linear", 1)
-        self.mode_combo.addItem("7-Punkt", 2)
-        mode_row.addWidget(self.mode_combo)
-        mode_row.addStretch(1)
-        layout.addLayout(mode_row)
-
-        status_box = QGroupBox("Aktueller Status")
-        layout.addWidget(status_box)
-        status = QGridLayout(status_box)
-        self.current_at_label = QLabel("--")
-        self.current_target_label = QLabel("--")
-        self.limit_label = QLabel("R10/R11: --")
-        status.addWidget(QLabel("Außen:"), 0, 0)
-        status.addWidget(self.current_at_label, 0, 1)
-        status.addWidget(QLabel("Aktuelles Ziel:"), 0, 2)
-        status.addWidget(self.current_target_label, 0, 3)
-        status.addWidget(self.limit_label, 1, 0, 1, 4)
-
-        self.linear_box = QGroupBox("Lineare Kennlinie")
-        layout.addWidget(self.linear_box)
-        linear = QGridLayout(self.linear_box)
-        self.slope_spin = QDoubleSpinBox(); self.slope_spin.setRange(-20.0, 20.0); self.slope_spin.setDecimals(1); self.slope_spin.setSingleStep(0.1)
-        self.offset_spin = QDoubleSpinBox(); self.offset_spin.setRange(-100.0, 100.0); self.offset_spin.setDecimals(1); self.offset_spin.setSingleStep(0.5)
-        linear.addWidget(QLabel("Steigung (1234):"), 0, 0); linear.addWidget(self.slope_spin, 0, 1)
-        linear.addWidget(QLabel("Offset / Mittelpunkt (1235):"), 0, 2); linear.addWidget(self.offset_spin, 0, 3)
-
-        self.seven_box = QGroupBox("7-Punkt-Kennlinie")
-        layout.addWidget(self.seven_box)
-        seven_layout = QGridLayout(self.seven_box)
-        self.seven_spins = []
-        for index, (outdoor, register) in enumerate(AT_SEVEN_POINT_REGISTERS):
-            row, col = divmod(index, 4)
-            field = QVBoxLayout()
-            field.addWidget(QLabel(f"{outdoor:+g} °C" if outdoor else "0 °C"))
-            spin = QDoubleSpinBox()
-            spin.setRange(*FALLBACK_TARGET_LIMITS)
-            spin.setDecimals(1); spin.setSingleStep(0.5); spin.setSuffix(" °C")
-            spin.setToolTip(f"MAIN {register}")
-            spin.valueChanged.connect(lambda value, r=register: self._mark_dirty(r, value))
-            self.seven_spins.append(spin)
-            field.addWidget(spin)
-            seven_layout.addLayout(field, row, col)
-        drag_hint = QLabel("Tipp: Die sieben Punkte können auch direkt in der Kurve mit der Maus verschoben werden.")
-        drag_hint.setWordWrap(True)
-        seven_layout.addWidget(drag_hint, 2, 0, 1, 4)
-
-        self.curve_canvas = CurveCanvas(self)
-        self.curve_canvas.setMinimumHeight(220)
-        self.curve_canvas.pointDragged.connect(self._curve_point_dragged)
-        layout.addWidget(self.curve_canvas)
-        preview = QGridLayout()
-        self.preview_labels = []
-        for index, (outdoor, _register) in enumerate(AT_SEVEN_POINT_REGISTERS):
-            field = QVBoxLayout()
-            field.addWidget(QLabel(f"{outdoor:+g} °C" if outdoor else "0 °C"))
-            value = QLabel("—")
-            value.setStyleSheet("font-weight: 600; padding: 3px;")
-            self.preview_labels.append(value)
-            field.addWidget(value)
-            preview.addLayout(field, 0, index)
-        layout.addLayout(preview)
-        self._build_zone2_tab()
+        self._build_curve_page(1, self)
+        self.zone2 = SimpleNamespace()
+        self._build_curve_page(2, self.zone2)
+        self.zone2.mode_combo.currentIndexChanged.connect(self._zone2_mode_changed)
+        self.zone2.slope_spin.valueChanged.connect(lambda value: self._zone2_edited(AT_ZONE2_SLOPE, value))
+        self.zone2.offset_spin.valueChanged.connect(lambda value: self._zone2_edited(AT_ZONE2_OFFSET, value))
         buttons = QHBoxLayout()
         self.read_btn = QPushButton("Werte lesen")
         self.apply_live_btn = QPushButton("Live-Werte übernehmen")
@@ -4866,14 +4809,14 @@ class ATCompensationDialog(QDialog):
         refresh_row.addStretch(1); refresh_row.addWidget(self.close_btn)
         outer.addLayout(refresh_row)
 
-        self.at_tabs.currentChanged.connect(lambda _index: self.refresh_from_live())
+        self.at_tabs.currentChanged.connect(self._curve_tab_changed)
         self.mode_combo.currentIndexChanged.connect(self._mode_changed)
         self.slope_spin.valueChanged.connect(lambda _: self._mark_dirty(1234))
         self.offset_spin.valueChanged.connect(lambda value: self._mark_dirty(1235, value))
         self.read_btn.clicked.connect(self.read_from_wp)
         self.apply_live_btn.clicked.connect(lambda: self.refresh_from_live(force=True))
-        self.write_mode_btn.clicked.connect(self.write_mode)
-        self.write_curve_btn.clicked.connect(lambda: self.write_seven_points() if self.mode_combo.currentData() == 2 else self.write_linear_params())
+        self.write_mode_btn.clicked.connect(self._write_active_mode)
+        self.write_curve_btn.clicked.connect(self._write_active_curve)
         self.auto_refresh_cb.toggled.connect(self._toggle_auto_refresh)
         self.auto_refresh_interval.valueChanged.connect(lambda _=None: self._toggle_auto_refresh(self.auto_refresh_cb.isChecked()))
         self.close_btn.clicked.connect(self.close)
@@ -4923,69 +4866,252 @@ class ATCompensationDialog(QDialog):
         self.curve_canvas.set_editable(mode == 2)
         self.update_curve_table()
 
-    def _build_zone2_tab(self):
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        form = QFormLayout()
-        layout.addLayout(form)
-        self.zone2_mode = QLabel("—")
-        self.zone2_target = QLabel("—")
-        self.zone2_slope = QLabel("—")
-        self.zone2_offset = QLabel("—")
-        form.addRow("AT-Kompensation Z17", self.zone2_mode)
-        form.addRow("Fester Mischwasser-Sollwert", self.zone2_target)
-        form.addRow("Lineare Steigung", self.zone2_slope)
-        form.addRow("Mittelpunkt / Offset 0 °C", self.zone2_offset)
-        self.zone2_points = QTableWidget(7, 2)
-        self.zone2_points.setHorizontalHeaderLabels(["7-Punkt-Kennlinie", "Wert"])
-        self.zone2_points.horizontalHeader().setStretchLastSection(True)
-        self.zone2_points.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        layout.addWidget(self.zone2_points)
-        note = QLabel("WarmLink zeigt die gemeldeten Kurvenwerte. Lokal werden die sechs belegten MAIN-Stützpunkte als Rohwörter angezeigt.")
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        self.at_tabs.addTab(page, "Zone 2")
+    def _build_curve_page(self, zone, page):
+        zone2 = zone == 2
+        points = AT_ZONE2_SEVEN_POINT_REGISTERS if zone2 else AT_SEVEN_POINT_REGISTERS
+        mode_register, slope_register, offset_register = (
+            (AT_ZONE2_MODE, AT_ZONE2_SLOPE, AT_ZONE2_OFFSET) if zone2 else (1236, 1234, 1235)
+        )
+        widget = QWidget()
+        self.at_tabs.addTab(widget, f"Zone {zone}")
+        layout = QVBoxLayout(widget)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel(f"Modus ({'Z17' if zone2 else 'H36'} / Register {mode_register}):"))
+        page.mode_combo = QComboBox()
+        page.mode_combo.addItem("Aus", 0)
+        page.mode_combo.addItem("Linear", 1)
+        page.mode_combo.addItem("7-Punkt", 2)
+        mode_row.addWidget(page.mode_combo)
+        mode_row.addStretch(1)
+        layout.addLayout(mode_row)
 
-    def _refresh_zone2(self):
-        cloud = self.main_window.control_transport() == "cloud"
-        values = self._zone2_cloud_values if cloud else {}
-        def local_value(register, dtype):
-            sources = self.main_window.register_value_sources(register)
-            if self.main_window.control_transport() in LOCAL_TRANSPORTS and sources.local_raw is not None:
-                return numeric_value_by_type(sources.local_raw, dtype)
-            return None
+        status_box = QGroupBox("Aktueller Status")
+        layout.addWidget(status_box)
+        status = QGridLayout(status_box)
+        page.current_at_label = QLabel("--")
+        page.current_target_label = QLabel("--")
+        page.limit_label = QLabel("--")
+        status.addWidget(QLabel("Außen:"), 0, 0)
+        status.addWidget(page.current_at_label, 0, 1)
+        status.addWidget(QLabel("Aktuelles Ziel:"), 0, 2)
+        status.addWidget(page.current_target_label, 0, 3)
+        status.addWidget(page.limit_label, 1, 0, 1, 4)
 
-        mode = values.get("Z17") if cloud else local_value(1077, "DIGI1")
-        target = values.get("Zone 2 Water Target") if cloud else local_value(1076, "TEMP1")
-        self.zone2_mode.setText({0: "Aus", 1: "Ein"}.get(mode, "—"))
-        self.zone2_target.setText("—" if target is None else f"{target:g} °C")
-        slope = values.get("Zone 2 Cure Slope")
-        self.zone2_slope.setText("—" if slope is None else f"{slope:g}")
-        offset = values.get("Zone 2 Curve Offset")
-        self.zone2_offset.setText("—" if offset is None else f"{offset:g} °C")
-        if cloud:
-            points = [("0 °C" if code == "Zone 2 Curve Offset" else code,
-                       "—" if code not in values else f"{values[code]:g} °C")
-                      for code in AT_ZONE2_CLOUD_POINTS]
+        page.linear_box = QGroupBox("Lineare Kennlinie")
+        layout.addWidget(page.linear_box)
+        linear = QGridLayout(page.linear_box)
+        page.slope_spin = QDoubleSpinBox(); page.slope_spin.setRange(-20.0, 20.0); page.slope_spin.setDecimals(1); page.slope_spin.setSingleStep(0.1)
+        page.offset_spin = QDoubleSpinBox(); page.offset_spin.setRange(-100.0, 100.0); page.offset_spin.setDecimals(1); page.offset_spin.setSingleStep(0.5)
+        linear.addWidget(QLabel(f"Steigung ({slope_register}):"), 0, 0); linear.addWidget(page.slope_spin, 0, 1)
+        linear.addWidget(QLabel(f"Offset / Mittelpunkt ({offset_register}):"), 0, 2); linear.addWidget(page.offset_spin, 0, 3)
+
+        page.seven_box = QGroupBox("7-Punkt-Kennlinie")
+        layout.addWidget(page.seven_box)
+        seven_layout = QGridLayout(page.seven_box)
+        page.seven_spins = []
+        for index, (outdoor, register) in enumerate(points):
+            row, col = divmod(index, 4)
+            field = QVBoxLayout()
+            field.addWidget(QLabel(f"{outdoor:+g} °C" if outdoor else "0 °C"))
+            spin = QDoubleSpinBox()
+            spin.setRange(*FALLBACK_TARGET_LIMITS)
+            spin.setDecimals(1); spin.setSingleStep(0.5); spin.setSuffix(" °C")
+            spin.setToolTip(f"MAIN {register}")
+            if zone2:
+                spin.valueChanged.connect(lambda value, r=register: self._zone2_edited(r, value))
+            else:
+                spin.valueChanged.connect(lambda value, r=register: self._mark_dirty(r, value))
+            page.seven_spins.append(spin)
+            field.addWidget(spin)
+            seven_layout.addLayout(field, row, col)
+        drag_hint = QLabel("Tipp: Die sieben Punkte können auch direkt in der Kurve mit der Maus verschoben werden.")
+        drag_hint.setWordWrap(True)
+        seven_layout.addWidget(drag_hint, 2, 0, 1, 4)
+
+        page.curve_canvas = CurveCanvas(self)
+        page.curve_canvas.setMinimumHeight(220)
+        page.curve_canvas.pointDragged.connect(
+            self._zone2_point_dragged if zone2 else self._curve_point_dragged)
+        layout.addWidget(page.curve_canvas)
+        preview = QGridLayout()
+        page.preview_labels = []
+        for index, (outdoor, _register) in enumerate(points):
+            field = QVBoxLayout()
+            field.addWidget(QLabel(f"{outdoor:+g} °C" if outdoor else "0 °C"))
+            value = QLabel("—")
+            value.setStyleSheet("font-weight: 600; padding: 3px;")
+            page.preview_labels.append(value)
+            field.addWidget(value)
+            preview.addLayout(field, 0, index)
+        layout.addLayout(preview)
+    def _curve_tab_changed(self, _index):
+        self._cancel_cloud_read()
+        self.refresh_from_live()
+        if self.isVisible():
+            self.read_from_wp()
+
+    def _zone2_limits(self):
+        return target_limits(self._zone2_values.get(AT_ZONE2_MIN), self._zone2_values.get(AT_ZONE2_MAX))
+
+    def _zone2_edited(self, register, value):
+        if self._programmatic:
+            return
+        if register == AT_ZONE2_OFFSET:
+            for spin in (self.zone2.offset_spin, self.zone2.seven_spins[3]):
+                with QSignalBlocker(spin):
+                    spin.setValue(value)
+        self._zone2_values[register] = value
+        self._dirty_registers.add(register)
+        self._edit_versions[register] = self._edit_versions.get(register, 0) + 1
+        self._update_zone2_chart()
+        self._update_write_actions()
+
+    def _zone2_mode_changed(self, _index):
+        self._zone2_edited(AT_ZONE2_MODE, self.zone2.mode_combo.currentData())
+
+    def _zone2_point_dragged(self, index, value):
+        if self.zone2.mode_combo.currentData() == 2 and 0 <= index < len(self.zone2.seven_spins):
+            self.zone2.seven_spins[index].setValue(value)
+
+    def _refresh_zone2(self, force=False):
+        page = self.zone2
+        owner = self.main_window
+        transport = owner.control_transport()
+        if force:
+            self._dirty_registers.difference_update(AT_ZONE2_LIVE_REGISTERS)
+        if transport == "cloud":
+            codes = dict(zip((r for _at, r in AT_ZONE2_SEVEN_POINT_REGISTERS), AT_ZONE2_CLOUD_POINTS))
+            codes.update({AT_ZONE2_MODE: "Z17", AT_ZONE2_SLOPE: "Zone 2 Cure Slope",
+                          AT_ZONE2_MIN: "R10", AT_ZONE2_MAX: "Z15", AT_ZONE2_OUTDOOR: "T04",
+                          AT_ZONE2_TARGET: "Zone 2 Water Target"})
+            live = {r: self._zone2_cloud_values.get(code) for r, code in codes.items()}
+        elif transport in AT_ZONE2_WRITE_BACKENDS:
+            live = {}
+            for register in AT_ZONE2_LIVE_REGISTERS:
+                raw = owner.register_value_sources(register).local_raw
+                live[register] = (None if raw is None else
+                                  numeric_value_by_type(raw, owner.regmap.get(register).dtype))
         else:
-            points = []
-            for register in range(1381, 1387):
-                raw = local_value(register, "UINT16")
-                points.append((f"MAIN {register}", "—" if raw is None else str(int(raw))))
-            points.insert(3, ("0 °C", "—"))
-        for index, (label, value) in enumerate(points):
-            self.zone2_points.setItem(index, 0, QTableWidgetItem(label))
-            self.zone2_points.setItem(index, 1, QTableWidgetItem(value))
+            live = {}
+        for register in AT_ZONE2_LIVE_REGISTERS - self._dirty_registers:
+            if live.get(register) is None:
+                self._zone2_values.pop(register, None)
+            else:
+                self._zone2_values[register] = live[register]
+
+        self._programmatic = True
+        mode = self._zone2_values.get(AT_ZONE2_MODE)
+        page.mode_combo.setCurrentIndex(page.mode_combo.findData(mode) if mode in AT_MODE_VALUES else 0)
+        minimum, maximum = self._zone2_limits()
+        for (_at, register), spin in zip(AT_ZONE2_SEVEN_POINT_REGISTERS, page.seven_spins):
+            value = self._zone2_values.get(register)
+            # Keep live or edited values visible if the controller's limits change.
+            low = minimum if value is None else min(minimum, value)
+            high = maximum if value is None else max(maximum, value)
+            spin.setRange(low, high)
+            spin.setSpecialValueText("—" if value is None else "")
+            spin.setValue(low if value is None else value)
+        for register, spin in ((AT_ZONE2_SLOPE, page.slope_spin), (AT_ZONE2_OFFSET, page.offset_spin)):
+            value = self._zone2_values.get(register)
+            spin.setSpecialValueText("—" if value is None else "")
+            spin.setValue(spin.minimum() if value is None else value)
+        self._programmatic = False
+        at, target = self._zone2_values.get(AT_ZONE2_OUTDOOR), self._zone2_values.get(AT_ZONE2_TARGET)
+        page.current_at_label.setText("—" if at is None else f"{at:.1f} °C")
+        page.current_target_label.setText("—" if target is None else f"{target:.1f} °C")
+        have_limits = AT_ZONE2_MIN in self._zone2_values and AT_ZONE2_MAX in self._zone2_values
+        page.limit_label.setText(f"R10/Z15: {minimum:g} … {maximum:g} °C" if have_limits else "R10/Z15: —")
+        page.curve_canvas.set_runtime_point(None if at is None or target is None else (at, target))
+        self._update_zone2_chart()
+
+    def _update_zone2_chart(self):
+        page = self.zone2
+        mode = page.mode_combo.currentData()
+        page.linear_box.setVisible(mode == 1)
+        page.seven_box.setVisible(mode == 2)
+        minimum, maximum = self._zone2_limits()
+        page.curve_canvas.set_value_limits(minimum, maximum)
+        values = self._zone2_values
+        points = []
+        for (at, register), preview in zip(AT_ZONE2_SEVEN_POINT_REGISTERS, page.preview_labels):
+            if mode == 2:
+                value = values.get(register)
+            elif mode == 1 and AT_ZONE2_SLOPE in values and AT_ZONE2_OFFSET in values:
+                value = values[AT_ZONE2_OFFSET] - values[AT_ZONE2_SLOPE] * at
+            else:
+                value = None
+            preview.setText("—")
+            if value is not None:
+                clipped = max(minimum, min(maximum, value))
+                points.append((at, clipped, clipped != value))
+                preview.setText(f"{clipped:.1f} °C" + (" *" if clipped != value else ""))
+        page.curve_canvas.set_points(points)
+        page.curve_canvas.set_editable(mode == 2 and len(points) == len(AT_ZONE2_SEVEN_POINT_REGISTERS))
+
+    def _zone2_curve_registers(self):
+        if self.zone2.mode_combo.currentData() == 2:
+            return tuple(r for _at, r in AT_ZONE2_SEVEN_POINT_REGISTERS)
+        return (AT_ZONE2_SLOPE, AT_ZONE2_OFFSET)
+
+    def _write_active_mode(self):
+        if self.at_tabs.currentIndex() == 0:
+            self.write_mode()
+            return
+        if not self.write_mode_btn.isEnabled():
+            return
+        value = self.zone2.mode_combo.currentData()
+        self._write(((AT_ZONE2_MODE, value, value),), "AT-Kompensation Zone 2",
+                    f"Z17 auf „{self.zone2.mode_combo.currentText()}“ setzen?", "AT-Kompensation Zone 2 Z17")
+
+    def _write_active_curve(self):
+        if self.at_tabs.currentIndex() == 0:
+            if self.mode_combo.currentData() == 2:
+                self.write_seven_points()
+            else:
+                self.write_linear_params()
+            return
+        registers = self._zone2_curve_registers()
+        if not self.write_curve_btn.isEnabled() or any(r not in self._zone2_values for r in registers):
+            return
+        points = {register: at for at, register in AT_ZONE2_SEVEN_POINT_REGISTERS}
+        minimum, maximum = self._zone2_limits()
+        lines = []
+        for register in registers:
+            value = self._zone2_values[register]
+            if register != AT_ZONE2_SLOPE and not minimum <= value <= maximum:
+                self.set_write_status(f"Register {register}: {minimum:g} … {maximum:g} °C zulässig.")
+                return
+            label = "Steigung" if register == AT_ZONE2_SLOPE else f"{points[register]:+g} °C"
+            lines.append(f"{label} (Register {register}): {value:.1f}")
+        if self.zone2.mode_combo.currentData() == 2:
+            plan = seven_point_write_plan(self._zone2_values, AT_ZONE2_SEVEN_POINT_REGISTERS)
+        else:
+            plan = tuple((r, encode_temp1(self._zone2_values[r])) for r in registers)
+        writes = tuple((r, raw, self._zone2_values[r]) for r, raw in plan)
+        self._write(writes, "AT-Kurve Zone 2 schreiben", "\n".join(lines),
+                    "AT-Kompensation Zone 2")
 
     def _update_write_actions(self):
-        zone2 = self.at_tabs.currentIndex() == 1
-        for button in (self.write_mode_btn, self.write_curve_btn, self.apply_live_btn):
-            button.setVisible(not zone2)
-        if zone2:
-            self.read_btn.setEnabled(bool(self.main_window.control_can_read()))
-            return
         owner = self.main_window
-        self.transport_label.setText(f"Steuerung über: {TRANSPORT_NAMES[owner.control_transport()]}")
+        transport = owner.control_transport()
+        self.transport_label.setText(f"Steuerung über: {TRANSPORT_NAMES[transport]}")
+        if self.at_tabs.currentIndex() == 1:
+            mode = self.zone2.mode_combo.currentData()
+            registers = self._zone2_curve_registers()
+            can_read = owner.control_can_read()
+            local = transport in AT_ZONE2_WRITE_BACKENDS
+            self.read_btn.setEnabled(bool(can_read))
+            self.read_btn.setToolTip(can_read.reason)
+            self.write_mode_btn.setEnabled(local and AT_ZONE2_MODE in self._zone2_loaded
+                                           and bool(owner.control_can_write(AT_ZONE2_MODE)))
+            self.write_curve_btn.setText("7-Punkt-Kurve schreiben" if mode == 2 else "Lineare Kurve schreiben")
+            self.write_curve_btn.setEnabled(local and mode in (1, 2)
+                                            and set(registers) <= self._zone2_loaded
+                                            and bool(owner.control_can_write(*registers)))
+            tooltip = "" if local else "Zone 2 kann über direkten Standard- oder LTE-Modbus geschrieben werden."
+            self.write_mode_btn.setToolTip(tooltip)
+            self.write_curve_btn.setToolTip(tooltip)
+            return
         mode = int(self.mode_combo.currentData())
         registers = tuple(r for _at, r in AT_SEVEN_POINT_REGISTERS) if mode == 2 else (1234, 1235)
         self.write_curve_btn.setText("7-Punkt-Kurve schreiben" if mode == 2 else "Lineare Kurve schreiben")
@@ -5010,6 +5136,12 @@ class ATCompensationDialog(QDialog):
         context = self.main_window.control_context()
         if context != self._control_identity:
             self._zone2_cloud_values.clear()
+            self._zone2_values.clear()
+            self._zone2_loaded.clear()
+            self._dirty_registers.difference_update(AT_ZONE2_LIVE_REGISTERS)
+            for register in AT_ZONE2_LIVE_REGISTERS:
+                self._pending_write_versions.pop(register, None)
+                self._pending_write_raw.pop(register, None)
         if (context.username, context.device_code) != (self._control_identity.username, self._control_identity.device_code):
             self._dirty_registers.clear()
             self._pending_write_versions.clear()
@@ -5054,20 +5186,20 @@ class ATCompensationDialog(QDialog):
 
     def update_from_live_register(self, reg):
         register = int(getattr(reg, "reg", -1))
-        if register in self.LIVE_REGISTERS:
+        if register in self.LIVE_REGISTERS or register in AT_ZONE2_LIVE_REGISTERS:
+            if register in AT_ZONE2_LIVE_REGISTERS:
+                self._zone2_loaded.add(register)
             if self._pending_write_raw.get(register) == int(reg.raw_value):
                 self.write_readback_confirmed(register)
             self.refresh_from_live()
-        elif register in AT_ZONE2_LIVE_REGISTERS and self.at_tabs.currentIndex() == 1:
-            self._refresh_zone2()
 
     def refresh_from_live(self, force=False):
         if self.at_tabs.currentIndex() == 1:
-            self._refresh_zone2()
+            self._refresh_zone2(force=force)
             self._update_write_actions()
             return
         if force:
-            self._dirty_registers.clear()
+            self._dirty_registers.difference_update(self.LIVE_REGISTERS)
         self._programmatic = True
         mode = self._value(1236, "DIGI1")
         if mode in AT_MODE_VALUES and 1236 not in self._dirty_registers:
@@ -5236,7 +5368,7 @@ class ATCompensationDialog(QDialog):
             self._zone2_cloud_values.clear()
             if not error:
                 for row in fresh:
-                    value = translate_cloud_value(row["code"], row["value"]).raw
+                    value = translate_cloud_value(row["code"], row["value"], live_metadata=row).raw
                     if isinstance(value, (int, float)):
                         self._zone2_cloud_values[row["code"]] = value
             self.refresh_from_live()
@@ -5460,6 +5592,9 @@ class MainWindow(QMainWindow):
         self.init_read_timer = None
         self.live_poll_timer = QTimer(self)
         self.live_poll_timer.timeout.connect(self._live_poll_tick)
+        self.standard_poll_next = QTimer(self)
+        self.standard_poll_next.setSingleShot(True)
+        self.standard_poll_next.timeout.connect(self._standard_poll_read_next)
         self.live_poll_step = 0
         self._apply_live_poll_timer_state()
         self._log(f"Register-Mapping: {self.regmap_path} ({len(self.regmap)} Einträge)")
@@ -6148,7 +6283,18 @@ class MainWindow(QMainWindow):
             if path and os.path.exists(path):
                 data = load_settings(path)
                 if isinstance(data, dict):
-                    return ensure_defaults(data)
+                    data = ensure_defaults(data)
+                    # Migrate the old flat profile before any unrelated setting
+                    # rewrites the file in the per-backend format.
+                    profiles = data.get("backend_settings")
+                    if not isinstance(profiles, dict):
+                        profiles = data["backend_settings"] = {}
+                    backend = data.get("backend", "warmlink_raw" if APP_EDITION.upper() == "PRIVATE" else "standard_modbus")
+                    if backend in BACKEND_DEFAULTS and not profiles.get(backend):
+                        legacy = {key: data[key] for key in BACKEND_DEFAULTS[backend] if key in data}
+                        if legacy:
+                            profiles[backend] = legacy
+                    return data
         return ensure_defaults({})
 
     def _settings_data_snapshot(self) -> dict:
@@ -6278,21 +6424,12 @@ class MainWindow(QMainWindow):
         saved = all_settings.get(backend, {})
         if not isinstance(saved, dict):
             saved = {}
-        # Migration alter v0.2.0 Settings, nur wenn noch keine Backend-Settings existieren.
-        if not saved and any(k in self.settings for k in ("host", "port", "unit_id", "display_translate_0x2000")):
-            saved = {
-                "transport": self.settings.get("transport", defaults.get("transport", "tcp")),
-                "host": self.settings.get("host", defaults.get("host")),
-                "port": self.settings.get("port", defaults.get("port")),
-                "serial_port": self.settings.get("serial_port", defaults.get("serial_port", "COM3")),
-                "baudrate": self.settings.get("baudrate", defaults.get("baudrate", 9600)),
-                "parity": self.settings.get("parity", defaults.get("parity", "N")),
-                "bytesize": self.settings.get("bytesize", defaults.get("bytesize", 8)),
-                "stopbits": self.settings.get("stopbits", defaults.get("stopbits", 1.0)),
-                "unit_id": self.settings.get("unit_id", defaults.get("unit_id")),
-                "display_translate_0x2000": self.settings.get("display_translate_0x2000", defaults.get("display_translate_0x2000")),
-            }
         defaults.update(saved)
+        allowed_transports = ("serial", "tcp", MODBUS_TCP) if backend == "standard_modbus" else ("serial", "tcp")
+        if defaults["transport"] not in allowed_transports:
+            defaults["transport"] = "tcp"
+        if backend == "warmlink_raw":
+            defaults["unit_id"] = DEFAULT_BUS_ADDR
         if backend == "display_modbus":
             defaults["display_translate_0x2000"] = False
         return defaults
@@ -6312,7 +6449,7 @@ class MainWindow(QMainWindow):
             "parity": str(parity or "N").upper()[0],
             "bytesize": int(bytesize),
             "stopbits": float(stopbits),
-            "unit_id": int(unit_id),
+            "unit_id": DEFAULT_BUS_ADDR if backend == "warmlink_raw" else int(unit_id),
             "display_translate_0x2000": False,
         }
         if backend == "standard_modbus":
@@ -6396,20 +6533,45 @@ class MainWindow(QMainWindow):
             self._log(f"Livewerte-Auto-Poll aktiv: alle {interval_s} s (Registerblöcke 2001/2091)")
         else:
             self.live_poll_timer.stop()
+            self.standard_poll_next.stop()
+            self.live_poll_step = 0
 
     def _live_poll_tick(self):
         if not self.connected or not self.worker:
             if hasattr(self, "live_poll_timer"):
                 self.live_poll_timer.stop()
             return
-        try:
-            slave_addr = self._parse_int_text(self.write_bus_edit.text())
-        except Exception:
-            slave_addr = DEFAULT_BUS_ADDR
+        if self._is_firmware_capture_mode():
+            return
+        backend = self.current_backend_key()
+        if backend == "standard_modbus":
+            if not self.standard_poll_next.isActive():
+                self._standard_poll_read(2001, "Auto-Poll Start")
+            return
+        slave_addr = DEFAULT_BUS_ADDR
+        if backend != "warmlink_raw":
+            try:
+                slave_addr = self._parse_int_text(self.write_bus_edit.text())
+            except (TypeError, ValueError):
+                pass
         blocks = [(2001, 90, "Livewerte 2001/0x07D1"), (2091, 90, "Livewerte 2091/0x082B")]
         addr, qty, label = blocks[int(getattr(self, "live_poll_step", 0)) % len(blocks)]
-        self.live_poll_step = int(getattr(self, "live_poll_step", 0)) + 1
+        self.live_poll_step += 1
         self.send_read_request(addr, qty, slave_addr=slave_addr, label=f"Auto-Poll {label}")
+
+    def _standard_poll_read(self, address, label):
+        unit = self.current_unit_id()
+        # Both RTU replies have the same length and carry no start address.
+        # Keep a single block pending and give manual/CSV/init reads priority.
+        if self.init_read_active or any(r["slave_addr"] == unit and r["quantity"] == 90
+                                        for r in self.pending_read_requests):
+            return
+        self.send_read_request(address, 90, slave_addr=unit, label=label)
+
+    def _standard_poll_read_next(self):
+        if (self.live_poll_timer.isActive() and self.connected and self.worker
+                and self.current_backend_key() == "standard_modbus"):
+            self._standard_poll_read(2091, "Auto-Poll Status")
 
 
 
@@ -7509,7 +7671,9 @@ class MainWindow(QMainWindow):
         self._update_init_read_progress()
         self._update_init_read_button_state()
         if hasattr(self, "live_poll_timer"):
-            self.live_poll_timer.stop()
+            self._apply_live_poll_timer_state()
+        if self.current_backend_key() == "standard_modbus":
+            self.remove_pending_read_requests_by_label({"Auto-Poll Start", "Auto-Poll Status"})
         self._stop_warmlink_capture("gestoppt")
         controller = getattr(self, "csv_logger_controller", None)
         if controller is not None:
@@ -9755,6 +9919,8 @@ class MainWindow(QMainWindow):
                 force=True,
             )
             req_label = str(req.get("label", ""))
+            if req_label == "Auto-Poll Start" and self.live_poll_timer.isActive():
+                self.standard_poll_next.start(250)
             if req_label.startswith("manuelles Popup") and self.manual_register_dialog is not None and self.manual_register_dialog.isVisible():
                 try:
                     self.manual_register_dialog.show_read_timeout(addr, qty)
@@ -9894,6 +10060,8 @@ class MainWindow(QMainWindow):
                 controller.local_response(req, frame.registers, time.monotonic())
             self._check_endblock_signature(frame, start_addr)
             self.pending_read_requests.remove(req)
+            if req_label == "Auto-Poll Start" and self.live_poll_timer.isActive():
+                self.standard_poll_next.start(250)
             if packed_write := req.get("packed_write"):
                 position, byte, expected_context, report = packed_write
                 requested_slave = req["requested_slave_addr"]
@@ -10268,7 +10436,7 @@ class MainWindow(QMainWindow):
         if backend == "standard_modbus":
             self.standard_modbus_init_controller.start(slave_addr=slave_addr, pause_ms=pause_ms)
         else:
-            self.warmlink_init_controller.start(slave_addr=slave_addr, pause_ms=pause_ms)
+            self.warmlink_init_controller.start(slave_addr=DEFAULT_BUS_ADDR, pause_ms=pause_ms)
         return
 
     # V0.2.38: alter generischer Init-Timerpfad entfernt. Warmlink/Standard/Display nutzen eigene Controller.

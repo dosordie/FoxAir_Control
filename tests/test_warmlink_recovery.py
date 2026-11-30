@@ -126,10 +126,12 @@ def test_lost_reply_reconnects_and_queued_read_succeeds(connection, priority):
     assert window.warmlink_read_scheduler.active is None
     assert not window.pending_read_requests and window._warmlink_recovery_attempts == 0
     # A new ordinary background poll also uses and completes on the fresh stream.
+    window.write_bus_edit.setText("0x01")  # A previous Standard-Modbus/manual selection.
     window._live_poll_tick()
     wait_for(lambda: window.warmlink_read_scheduler.active is not None
              and window.warmlink_read_scheduler.active["sent_monotonic"] is not None)
     active = window.warmlink_read_scheduler.active
+    assert active["slave_addr"] == 0x63
     clients[1].incoming.put(reply(123, active["quantity"]))
     try:
         wait_for(lambda: window.warmlink_read_scheduler.active is None)

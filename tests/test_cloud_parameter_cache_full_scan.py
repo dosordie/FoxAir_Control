@@ -99,7 +99,9 @@ def test_parameter_membership_is_independent_of_app_labels_and_keeps_visibility_
     after = {item["reg"] for item in dialog._collect_parameter_items()}
     assert after == before
     window.settings["show_engineering_parameters"] = True
-    assert {1430, 1492, 1540} <= {item["reg"] for item in dialog._collect_parameter_items()}
+    engineering = {item["reg"]: item["display_code"] for item in dialog._collect_parameter_items()}
+    assert 1430 not in engineering and 1540 in engineering
+    assert engineering[1492] == "H54 / R85"
     # Visibility never changes the register or Cloud write policy.
     from cloud.cloud_write_helpers import cloud_code_for_register
     assert cloud_code_for_register(1346, require_write_allowed=True) is None

@@ -74,6 +74,32 @@ Abtauende“. [#213](https://github.com/dosordie/FoxAir_Control/issues/213)
 ## Desktop-Nachtrag zu Anzeige und Bedienung
 
 - 2019 trägt wieder die Bezeichnung „Lastausgänge“. O04 ist der historische Anzeigename für Bit 3. Der untersuchte V3.5-Export belegt für dieses Bit keinen aktiven Ausgang. 2034 Bit 3 bleibt S04.
-- Die Kennungen R200–R207 dienen der lokalen Anzeige im Parameterblock R. Sie gehören zu 1212–1214 (Einlass, Auslass, Warmwasser), 1022 (Durchfluss), 1235 (Kennlinienoffset) und 1353–1355 (beide Räume und lokaler Außenfühler).
+- Die Kennungen R200–R202 und R204–R207 dienen der lokalen Anzeige im Parameterblock R. Sie gehören zu 1212–1214 (Einlass, Auslass, Warmwasser), 1235 (Kennlinienoffset) und 1353–1355 (beide Räume und lokaler Außenfühler).
 - Die Zirkulationstabs lesen und schreiben drei Zeitfenster über den Benutzer-Modbus oder Warmlink RAW. Register 1332 enthält zwei Tagesbytes. Der Editor bewahrt bei 1333 das obere Byte. Die Zuordnung der RTC-Tagesnummern zu Kalendernamen bleibt offen.
-- Die Zone-2-Registerkarte zeigt über WarmLink die sieben verfügbaren Kurvenwerte samt separatem 0-°C-Punkt und die lineare Steigung, sofern das Gerät sie meldet. Lokal sind Z17, der feste Mischwasser-Sollwert und sechs Roh-Stützpunkte verfügbar. Die Zuordnung der lokalen Rohwörter zu Außentemperatur, Skalierung und Cloudcodes bleibt offen. Die Zone-2-Kurvenanzeige ist daher lesend.
+- Durchfluss-Offset 1022 liegt im Pumpenblock unter der lokalen Kennung P200. MAIN 1430 bleibt über seine Registeradresse dokumentiert, ohne Eintrag in der Parameterliste. Bei 1492 zeigt die Parameterliste die belegten Bytefeld-Codes H54 und R85. Die Anzeigenamen von 2137 und 2138 sind gekürzt.
+
+### AT-Kurve der Zone 2
+
+Der Desktop verwendet für beide Zonen denselben Diagrammaufbau mit sieben
+vertikal verschiebbaren Stützpunkten. Über Standard- und LTE-Modbus können der
+Modus sowie die lineare oder die 7-Punkt-Kurve nach dem Einlesen bearbeitet und
+geschrieben werden. WarmLink Cloud liefert die verfügbaren Werte für die
+Vorschau. Modus, Schreibwerte und lokales Readback laufen über MAIN.
+
+| AT °C | MAIN | WarmLink-Wert für die Vorschau |
+| ---: | ---: | --- |
+| −20 | 1381 | `CP2-1` |
+| −10 | 1382 | `CP2-2` |
+| −5 | 1383 | `CP2-3` |
+| 0 | 1079 | `Zone 2 Curve Offset` |
+| +5 | 1384 | `CP2-5` |
+| +10 | 1385 | `CP2-6` |
+| +20 | 1386 | `CP2-7` |
+
+V3.5 übernimmt 1381–1386 über `0x0806AC32`–`0x0806AC76`. Der Zone-2-Getter
+`0x080898F8` setzt 1079 zwischen den dritten und vierten Wert und ruft dieselbe
+Interpolation wie Zone 1 ab `0x08089670` auf. Zieltemperaturen haben signed
+0,1 °C pro Schritt. Bei Z17 = 0 gilt der feste Sollwert 1076, bei 1 wird die
+lineare Steigung 1078 verwendet, bei 2 die sieben Stützpunkte. Der berechnete
+Mischwassersollwert 2165 ist die Laufzeitmarkierung im Diagramm. Die Vorschau
+wendet die Grenzen R10 (1164) und Z15 (1135) an.

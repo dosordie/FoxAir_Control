@@ -336,8 +336,8 @@
     "description": "Signed 16-Bit-Durchfluss-Offset; signed RAW / 100 = m³/h. Firmwarebestätigter Rechenweg: Q_eff = Q_base + signed(MAIN:1022) / 100. Der korrigierte gemeinsame wirksame Runtime-Durchfluss wird unter anderem über MAIN:2077 / T39 ausgegeben und von nachgelagerten Regel-/Leistungsfunktionen verwendet; es handelt sich nicht nur um einen Anzeigeoffset.",
     "note": "Binary bestätigt durch V3.3-Pumpen-/Durchfluss-Reverse-Engineering; signed Skalierung und Datenpfad zusätzlich durch Live-Tests bestätigt.",
     "source": "FW3.3-PUMPEN-DURCHFLUSS-KALIBRIERUNG-UPM4L.md; Live-Tests",
-    "display_code": "R203",
-    "block": "R"
+    "display_code": "P200",
+    "block": "P"
   },
   "1023": {
     "app_label": "Dry Contact",
@@ -1121,21 +1121,44 @@
     "source_app_video": "ScreenRecording_06-14-2026 18-17-00",
     "type": "DIGI1",
     "value_map": {
-      "0": "Nein",
-      "1": "Ja"
-    }
+      "0": "Aus",
+      "1": "Linear",
+      "2": "7-Punkt"
+    },
+    "write_enum": true,
+    "write_backends": [
+      "standard_modbus",
+      "warmlink_raw"
+    ],
+    "description": "Wählt die Zone-2-AT-Kurve. 0 = fester Mischwassersollwert, 1 = linear, 2 = sieben Stützpunkte (V3.5).",
+    "audit_description": true
   },
   "1078": {
     "function": "03/16",
     "mode": "r/w",
-    "name": "Zone2 Heizkurve K / Raumtemperatur-Kompensation (ASM)",
-    "type": "RAW"
+    "name": "AT-Kurve Zone 2 – Steigung",
+    "type": "DIGI5",
+    "description": "Steigung der linearen Zone-2-Kurve. RAW / 10; die Firmware zieht Steigung × Außentemperatur vom Mittelpunkt ab.",
+    "audit_description": true,
+    "write_backends": [
+      "standard_modbus",
+      "warmlink_raw"
+    ]
   },
   "1079": {
     "function": "03/16",
     "mode": "r/w",
-    "name": "Zone2 Heizkurve B / Raumtemperatur-Kompensation (ASM)",
-    "type": "RAW"
+    "name": "AT-Kurve Zone 2 – Mittelpunkt bei 0 °C",
+    "type": "TEMP1",
+    "description": "Mittelpunkt der linearen und der 7-Punkt-Kurve. Signed RAW / 10 = °C (V3.5).",
+    "audit_description": true,
+    "write_backends": [
+      "standard_modbus",
+      "warmlink_raw"
+    ],
+    "unit": "°C",
+    "write_min": 50,
+    "write_max": 700
   },
   "1080": {
     "app_label": "Mixing Valve Manual Adjustment Ratio (0% for Auto Control)",
@@ -6299,17 +6322,17 @@
     "function": "03",
     "mode": "read",
     "type": "POWER_KW_X10",
-    "name": "Elektrische WP-/Inverterleistung ohne Zusatzanteil",
+    "name": "Elektrische WP-/Inverterleistung",
     "unit": "kW",
-    "note": "Firmware V3.3: elektrische WP-/Inverterleistung ohne Zusatzanteil; RAW / 10 = kW. Kein bloßer Spiegel von Register 2054."
+    "note": "Firmware V3.3: elektrische WP-/Inverterleistung; RAW / 10 = kW. Kein bloßer Spiegel von Register 2054."
   },
   "2138": {
     "function": "03",
     "mode": "read",
     "type": "POWER_KW_X10",
-    "name": "Thermische WP-Leistung ohne Zusatzanteil",
+    "name": "Thermische WP-Leistung",
     "unit": "kW",
-    "note": "Firmware V3.3: thermische WP-Leistung ohne Zusatzanteil; RAW / 10 = kW. Kein bloßer Spiegel von Register 2059."
+    "note": "Firmware V3.3: thermische WP-Leistung; RAW / 10 = kW. Kein bloßer Spiegel von Register 2059."
   },
   "2139": {
     "function": "03",
@@ -7427,58 +7450,106 @@
     }
   },
   "1381": {
-    "type": "UINT16",
-    "mode": "read",
-    "function": "03",
-    "write_allowed": false,
-    "name": "AT-Kurve Zone 2 – Stützpunkt 1",
-    "description": "Bestätigte V3.5-Kennlinienfunktion der zweiten Zone; sechs gemeinsam verarbeitete Parameter MAIN:1381–1386. Endgültige Zuordnung der Außentemperatur-Stützstellen und versionsabhängige Skalierungsdetails offen, daher unsigned Rohwert ohne Einheit. Live: LTE/Warmlink je RAW 350, Display je 0. Display-Nullwerte beweisen weder Unbenutztheit noch einen Synchronisationsfehler; Quellen getrennt halten.",
-    "group": "AT-Kurve Zone 2"
+    "type": "TEMP1",
+    "mode": "r/w",
+    "function": "03/06/16",
+    "write_allowed": true,
+    "name": "AT-Kurve Zone 2 – Stützpunkt -20 °C",
+    "description": "Zieltemperatur am Stützpunkt -20 °C. Signed RAW / 10 = °C (V3.5).",
+    "group": "AT-Kurve Zone 2",
+    "audit_description": true,
+    "write_backends": [
+      "standard_modbus",
+      "warmlink_raw"
+    ],
+    "unit": "°C",
+    "write_min": 50,
+    "write_max": 700
   },
   "1382": {
-    "type": "UINT16",
-    "mode": "read",
-    "function": "03",
-    "write_allowed": false,
-    "name": "AT-Kurve Zone 2 – Stützpunkt 2",
-    "description": "Bestätigte V3.5-Kennlinienfunktion der zweiten Zone; sechs gemeinsam verarbeitete Parameter MAIN:1381–1386. Endgültige Zuordnung der Außentemperatur-Stützstellen und versionsabhängige Skalierungsdetails offen, daher unsigned Rohwert ohne Einheit. Live: LTE/Warmlink je RAW 350, Display je 0. Display-Nullwerte beweisen weder Unbenutztheit noch einen Synchronisationsfehler; Quellen getrennt halten.",
-    "group": "AT-Kurve Zone 2"
+    "type": "TEMP1",
+    "mode": "r/w",
+    "function": "03/06/16",
+    "write_allowed": true,
+    "name": "AT-Kurve Zone 2 – Stützpunkt -10 °C",
+    "description": "Zieltemperatur am Stützpunkt -10 °C. Signed RAW / 10 = °C (V3.5).",
+    "group": "AT-Kurve Zone 2",
+    "audit_description": true,
+    "write_backends": [
+      "standard_modbus",
+      "warmlink_raw"
+    ],
+    "unit": "°C",
+    "write_min": 50,
+    "write_max": 700
   },
   "1383": {
-    "type": "UINT16",
-    "mode": "read",
-    "function": "03",
-    "write_allowed": false,
-    "name": "AT-Kurve Zone 2 – Stützpunkt 3",
-    "description": "Bestätigte V3.5-Kennlinienfunktion der zweiten Zone; sechs gemeinsam verarbeitete Parameter MAIN:1381–1386. Endgültige Zuordnung der Außentemperatur-Stützstellen und versionsabhängige Skalierungsdetails offen, daher unsigned Rohwert ohne Einheit. Live: LTE/Warmlink je RAW 350, Display je 0. Display-Nullwerte beweisen weder Unbenutztheit noch einen Synchronisationsfehler; Quellen getrennt halten.",
-    "group": "AT-Kurve Zone 2"
+    "type": "TEMP1",
+    "mode": "r/w",
+    "function": "03/06/16",
+    "write_allowed": true,
+    "name": "AT-Kurve Zone 2 – Stützpunkt -5 °C",
+    "description": "Zieltemperatur am Stützpunkt -5 °C. Signed RAW / 10 = °C (V3.5).",
+    "group": "AT-Kurve Zone 2",
+    "audit_description": true,
+    "write_backends": [
+      "standard_modbus",
+      "warmlink_raw"
+    ],
+    "unit": "°C",
+    "write_min": 50,
+    "write_max": 700
   },
   "1384": {
-    "type": "UINT16",
-    "mode": "read",
-    "function": "03",
-    "write_allowed": false,
-    "name": "AT-Kurve Zone 2 – Stützpunkt 4",
-    "description": "Bestätigte V3.5-Kennlinienfunktion der zweiten Zone; sechs gemeinsam verarbeitete Parameter MAIN:1381–1386. Endgültige Zuordnung der Außentemperatur-Stützstellen und versionsabhängige Skalierungsdetails offen, daher unsigned Rohwert ohne Einheit. Live: LTE/Warmlink je RAW 350, Display je 0. Display-Nullwerte beweisen weder Unbenutztheit noch einen Synchronisationsfehler; Quellen getrennt halten.",
-    "group": "AT-Kurve Zone 2"
+    "type": "TEMP1",
+    "mode": "r/w",
+    "function": "03/06/16",
+    "write_allowed": true,
+    "name": "AT-Kurve Zone 2 – Stützpunkt +5 °C",
+    "description": "Zieltemperatur am Stützpunkt +5 °C. Signed RAW / 10 = °C (V3.5).",
+    "group": "AT-Kurve Zone 2",
+    "audit_description": true,
+    "write_backends": [
+      "standard_modbus",
+      "warmlink_raw"
+    ],
+    "unit": "°C",
+    "write_min": 50,
+    "write_max": 700
   },
   "1385": {
-    "type": "UINT16",
-    "mode": "read",
-    "function": "03",
-    "write_allowed": false,
-    "name": "AT-Kurve Zone 2 – Stützpunkt 5",
-    "description": "Bestätigte V3.5-Kennlinienfunktion der zweiten Zone; sechs gemeinsam verarbeitete Parameter MAIN:1381–1386. Endgültige Zuordnung der Außentemperatur-Stützstellen und versionsabhängige Skalierungsdetails offen, daher unsigned Rohwert ohne Einheit. Live: LTE/Warmlink je RAW 350, Display je 0. Display-Nullwerte beweisen weder Unbenutztheit noch einen Synchronisationsfehler; Quellen getrennt halten.",
-    "group": "AT-Kurve Zone 2"
+    "type": "TEMP1",
+    "mode": "r/w",
+    "function": "03/06/16",
+    "write_allowed": true,
+    "name": "AT-Kurve Zone 2 – Stützpunkt +10 °C",
+    "description": "Zieltemperatur am Stützpunkt +10 °C. Signed RAW / 10 = °C (V3.5).",
+    "group": "AT-Kurve Zone 2",
+    "audit_description": true,
+    "write_backends": [
+      "standard_modbus",
+      "warmlink_raw"
+    ],
+    "unit": "°C",
+    "write_min": 50,
+    "write_max": 700
   },
   "1386": {
-    "type": "UINT16",
-    "mode": "read",
-    "function": "03",
-    "write_allowed": false,
-    "name": "AT-Kurve Zone 2 – Stützpunkt 6",
-    "description": "Bestätigte V3.5-Kennlinienfunktion der zweiten Zone; sechs gemeinsam verarbeitete Parameter MAIN:1381–1386. Endgültige Zuordnung der Außentemperatur-Stützstellen und versionsabhängige Skalierungsdetails offen, daher unsigned Rohwert ohne Einheit. Live: LTE/Warmlink je RAW 350, Display je 0. Display-Nullwerte beweisen weder Unbenutztheit noch einen Synchronisationsfehler; Quellen getrennt halten.",
-    "group": "AT-Kurve Zone 2"
+    "type": "TEMP1",
+    "mode": "r/w",
+    "function": "03/06/16",
+    "write_allowed": true,
+    "name": "AT-Kurve Zone 2 – Stützpunkt +20 °C",
+    "description": "Zieltemperatur am Stützpunkt +20 °C. Signed RAW / 10 = °C (V3.5).",
+    "group": "AT-Kurve Zone 2",
+    "audit_description": true,
+    "write_backends": [
+      "standard_modbus",
+      "warmlink_raw"
+    ],
+    "unit": "°C",
+    "write_min": 50,
+    "write_max": 700
   },
   "1424": {
     "type": "UINT16",
