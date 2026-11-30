@@ -39,7 +39,7 @@
     }).join("")+'</dl>';
   }
   function fieldCodes(r) {
-    return [r.code].concat(Object.values(r.byte_fields||{}).map(function(f){return f.code;}))
+    return [r.display_code||r.code].concat(Object.values(r.byte_fields||{}).map(function(f){return f.code;}))
       .filter(Boolean).join(" / ");
   }
   function byteFields(fields) {
@@ -66,6 +66,8 @@
     var note=r.notes||r.note;
     var extras=[
       attr("Typ",r.type),attr("Modbus-Funktion",r.function),attr("Einheit",r.unit),
+      attr("Lokaler Anzeigecode (kein Cloud-Abfragecode)",r.display_code),
+      attr("Hinterlegter Parametercode",r.display_code && r.code ? r.code : null),
       attr("Firmware",r.firmware),attr("Parametergruppe",r.block||r.group),
       attr("Schnittstelle",r.interface),attr("Rohwertformat",r.raw_format),
       attr("Speicherung",r.persistence),attr("Quell-Slave",r.source_slave),
@@ -144,7 +146,7 @@
     if(data.schema!==1||!Array.isArray(data.registers))throw Error("Unbekanntes Datenformat");
     s.all=data.registers;
     s.all.forEach(function(r){
-      r._search=normal([r.id,r.name,r.code,r.block,r.group,r.type,r.description,
+      r._search=normal([r.id,r.name,r.code,r.display_code,r.block,r.group,r.type,r.description,
         r.notes,r.note,r.unit,r.firmware,r.app_label,r.access,r.value_map,
         r.bit_map,r.bit_descriptions,r.byte_fields,r.write_backends,r.availability,
         r.contact_active_low_bits,r.contact_unassigned_bits,r.contact_unknown_polarity_bits,r.knowledge,catLabel(r.category)].map(pretty).join(" "));

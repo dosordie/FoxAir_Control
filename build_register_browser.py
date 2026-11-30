@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "docs/FAQ/assets/register-browser/registers.json"
 FIELDS = (
-    "name", "code", "block", "group", "function", "mode", "type", "unit",
+    "name", "code", "display_code", "block", "group", "function", "mode", "type", "unit",
     "firmware", "description", "notes", "note", "app_label", "value_map",
     "bit_map", "bit_descriptions", "range", "default", "write_allowed",
     "namespace", "source_slave", "source_register", "main_aliases",

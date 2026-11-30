@@ -92,3 +92,28 @@ def test_display_search_supports_decimal_and_hex_addresses(browser):
 
 def test_regex_search_remains_available(browser):
     assert 1041 in _search(browser, r"^1041\s+0x411\s+411.*H31", regex=True)
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_reg"),
+    [
+        ("P200", 1022), ("R200", 1212), ("R201", 1213), ("R202", 1214),
+        ("R204", 1235), ("R205", 1353), ("R206", 1354), ("R207", 1355),
+        ("T200", 2060), ("T201", 2054), ("T202", 2059),
+        ("T203", 2029), ("T204", 2030), ("T205", 2031),
+    ],
+)
+def test_wp_browser_searches_and_displays_local_codes(browser, query, expected_reg):
+    assert expected_reg in _search(browser, query)
+    item = next(item for item in browser._filtered_items() if item["reg"] == expected_reg)
+    assert item["code"] == query
+    assert any(
+        browser.table.item(row, 0).text() == str(expected_reg)
+        and browser.table.item(row, 1).text() == query
+        for row in range(browser.table.rowCount())
+    )
+
+
+def test_wp_browser_local_code_regex_and_original_code_search(browser):
+    assert 1212 in _search(browser, r"\bR200\b", regex=True)
+    assert 2060 in _search(browser, "2060")

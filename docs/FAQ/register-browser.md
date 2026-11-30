@@ -19,5 +19,7 @@ Durchsuche die bekannten **FoxAir-/PHNIX-Register** nach Nummer, Parametercode, 
 
 Die Daten werden beim Website-Build automatisch neu eingelesen. Die Originaldateien bleiben unverändert.
 
+**Lokale Anzeigecodes:** Ergänzende Codes wie R200, P200 oder T200 werden in der Codespalte angezeigt und sind durchsuchbar. Sie dienen nur der Dokumentation und Anzeige; sie sind keine zusätzlichen WarmLink-Cloud-Abfragecodes. Ein gegebenenfalls vorhandener ursprünglicher Parametercode bleibt in den Details und in der Suche erhalten.
+
 
 **Gepackte Register:** Bei Registerwörtern mit mehreren unabhängigen Bytefeldern zeigt der Browser die einzelnen Codes, Wertebereiche und Schreibfreigaben getrennt an. „Teilfelder schreibbar“ ist keine Freigabe zum Schreiben des gesamten Registerworts. Diagnosewerte können von der Anlagenkonfiguration und Sensorfehlern abhängen.

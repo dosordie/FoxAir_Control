@@ -19,7 +19,7 @@ from dialogs.dialog_helpers import (
 
 
 SEARCH_TEXT_FIELDS = (
-    "name", "app_label", "block", "code", "description", "knowledge",
+    "name", "app_label", "block", "code", "display_code", "description", "knowledge",
     "note", "notes", "hint", "explanation", "info", "source", "unit",
 )
 

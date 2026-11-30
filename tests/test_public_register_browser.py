@@ -33,3 +33,27 @@ def test_public_register_browser_preserves_packed_fields_and_diagnostics(tmp_pat
 
 def test_whole_word_access_is_not_inferred_from_read_only_fields():
     assert browser.access({"mode": "r/w", "byte_fields": {"low": {"write_allowed": False}}}) == "Nur lesen"
+
+
+def test_public_register_browser_preserves_local_display_codes_separately(tmp_path, monkeypatch):
+    output = tmp_path / "registers.json"
+    monkeypatch.setattr(browser, "OUT", output)
+    browser.main()
+    rows = {
+        row["id"]: row
+        for row in json.loads(output.read_text(encoding="utf-8"))["registers"]
+        if row["category"] == "main"
+    }
+    source = browser.load("foxair_phnix_registers.json")
+    aliases = {
+        int(reg): entry for reg, entry in source.items()
+        if reg.isdecimal() and entry.get("display_code") and not entry.get("virtual")
+    }
+    assert aliases[1212]["display_code"] == "R200"
+    assert aliases[1022]["display_code"] == "P200"
+    assert aliases[2060]["display_code"] == "T200"
+    for reg, entry in aliases.items():
+        assert rows[reg]["display_code"] == entry["display_code"]
+        assert rows[reg].get("code") == (entry.get("code") or None)
+    assert rows[1212].get("code") is None
+    assert rows[2060]["code"] == "2060"
