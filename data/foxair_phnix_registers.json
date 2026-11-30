@@ -242,14 +242,18 @@
   "1016": {
     "bit_map": {
       "0": "Manuelles Abtauen",
-      "1": "Silent Mode / Silent Status",
-      "2": "Eine Taste manuelle Heizung"
+      "1": "Manuelle Silent-Anforderung",
+      "2": "Manuelles Heizen"
     },
     "function": "03/16",
     "mode": "r/w",
-    "name": "Manuelle Steuerung / Silent Status",
-    "type": "DIGI1",
-    "description": "Bit 1 (0x0002) ist Silent Mode. Derselbe Wert ist auch der Status; per Read-Modify-Write ändern."
+    "name": "Manuelle Anforderungen / Silent",
+    "type": "BITFIELD",
+    "cloud_code": "hanControl",
+    "cloud_silent_bit_write": 1,
+    "audit_description": true,
+    "description": "Manuelles Anforderungswort. Bit 1 fordert Silent an; H22 (1030) ist die Freigabe und 2108 meldet den lokalen Lüfter-Stummschaltstatus. Der Silent-Timer ist eine separate Anforderungsquelle. V3.5 nimmt die manuelle Silent-Anforderung nach nominell acht Stunden zurück. Manuelles Abtauen (Bit 0) und manuelles Heizen (Bit 2) stammen aus dem lokalen Mapping. Über hanControl ist nur Bit 1 über die Silent-Steuerung änderbar.",
+    "source": "WarmLink-Mute-Mitschnitt und Projektzuordnung (#216); lokale V3.5-Silent-Analyse"
   },
   "1017": {
     "function": "03/06",

@@ -46,6 +46,7 @@ from core.control_transport import (
     register_control_capability, select_control_transport,
 )
 from core.csv_logger_controller import CsvLoggerController
+from cloud.han_control import HAN_CONTROL_CODE, SILENT_BIT, silent_word
 from cloud.snapshot_request import CloudSnapshotRequest
 from dialogs.csv_logger_dialog import CsvLoggerDialog
 from dialogs.decoder_dialogs import ContactDecoderDialog, FaultDecoderDialog, LoadOutputDecoderDialog, SystemIOStatusDecoderDialog
@@ -4170,8 +4171,8 @@ class WPControlDialog(QDialog):
         (2014, "Solltemp. AT-Komp."),
     ]
 
-    CLOUD_READ_REGISTERS = (1011, 1012, 2012, 1157, 1158, 1159, 1236, 2014, 2045, 2046, 2047, 2048, 2077)
-    READ_BLOCKS = ((1011, 6), (1157, 3), (1236, 1), (2011, 4), (2045, 4), (2077, 1))
+    CLOUD_READ_REGISTERS = (1011, 1012, 1016, 2012, 1157, 1158, 1159, 1236, 2014, 2045, 2046, 2047, 2048, 2077)
+    READ_BLOCKS = ((1011, 6), (1157, 3), (1236, 1), (2011, 4), (2045, 4), (2077, 1), (2107, 2))
 
     def __init__(self, main_window: "MainWindow"):
         super().__init__(main_window)
@@ -4229,6 +4230,7 @@ class WPControlDialog(QDialog):
         self.set_mode_label = QLabel("--")
         self.run_mode_label = QLabel("--")
         self.silent_state_label = QLabel("--")
+        self.fan_mute_status = QLabel("--")
         self.power_state_caption = QLabel("Ein/Aus Status (2011):")
         status.addWidget(self.power_state_caption, 0, 0)
         status.addWidget(self.power_state_label, 0, 1)
@@ -4236,8 +4238,10 @@ class WPControlDialog(QDialog):
         status.addWidget(self.set_mode_label, 1, 1)
         status.addWidget(QLabel("Aktueller Betrieb (2012):"), 2, 0)
         status.addWidget(self.run_mode_label, 2, 1)
-        status.addWidget(QLabel("Silent (1016 Bit 1):"), 3, 0)
+        status.addWidget(QLabel("Manuelle Silent-Anforderung (1016 Bit 1):"), 3, 0)
         status.addWidget(self.silent_state_label, 3, 1)
+        status.addWidget(QLabel("Lüfter-Stummschaltstatus (2108, lokal):"), 4, 0)
+        status.addWidget(self.fan_mute_status, 4, 1)
 
         live_box = QGroupBox("Wichtige Livewerte")
         layout.addWidget(live_box)
@@ -4344,7 +4348,7 @@ class WPControlDialog(QDialog):
         self.status_label.setText("Timeout / keine Antwort.")
 
     def update_from_live_register(self, reg):
-        if int(getattr(reg, "reg", -1)) in {1011, 1012, 1016, 1236, 2011, 2012, 2013, 2014, 2045, 2046, 2047, 2048, 2077, 1157, 1158, 1159}:
+        if int(getattr(reg, "reg", -1)) in {*self.CLOUD_READ_REGISTERS, 2011, 2013, 2108}:
             self.refresh_from_live()
 
     def update_from_cloud_register(self, reg_no):
@@ -4372,8 +4376,17 @@ class WPControlDialog(QDialog):
         run_mode = self._raw(2012)
         self.run_mode_label.setText(f"{run_mode} = {self.RUN_MODE_MAP.get(run_mode, '--')}" if run_mode is not None else "--")
 
-        silent_raw = self._raw(1016)
-        silent_on = bool((silent_raw or 0) & 0x0002) if silent_raw is not None else None
+        transport = self.main_window.control_transport()
+        local = transport in LOCAL_TRANSPORTS
+        silent_raw = None
+        if local:
+            silent_raw = self.main_window.register_value_sources(1016).local_raw
+        elif transport == "cloud":
+            overlay = self.main_window.cloud_overlay_by_reg.get(1016, {})
+            silent_raw = overlay.get("engineering_value") if not overlay.get("stale") else None
+        silent_on = bool(silent_raw & SILENT_BIT) if silent_raw is not None else None
+        fan_mute = self.main_window.register_value_sources(2108).local_raw if local else None
+        self.fan_mute_status.setText({0: "Aus", 1: "Ein"}.get(fan_mute, "--"))
         self.silent_state_label.setText("Ein" if silent_on else "Aus" if silent_on is not None else "--")
         if silent_on is not None:
             self.silent_combo.setCurrentIndex(1 if silent_on else 0)
@@ -4427,13 +4440,18 @@ class WPControlDialog(QDialog):
         self.transport_label.setText(f"Steuerung über: {TRANSPORT_NAMES[owner.control_transport()]}")
         register, _label = self._target_register()
         for button, registers in ((self.power_write_btn, (1011,)), (self.mode_write_btn, (1012,)),
-                                  (self.target_write_btn, (register,)), (self.ww_target_write_btn, (1157,)),
-                                  (self.silent_write_btn, (1016,))):
+                                  (self.target_write_btn, (register,)), (self.ww_target_write_btn, (1157,))):
             capability = owner.control_can_write(*registers)
             button.setEnabled(bool(capability))
             button.setToolTip(capability.reason)
         if owner.control_transport() == "cloud":
-            self.silent_write_btn.setToolTip("Cloud-Schreiben für Silent ist noch nicht bestätigt.")
+            silent = owner.control_can_read(1016)
+            self.silent_write_btn.setEnabled(bool(silent) and not owner._control_cloud_busy(write=True))
+            self.silent_write_btn.setToolTip(silent.reason or "Liest hanControl frisch und ändert ausschließlich das Silent-Bit.")
+        else:
+            silent = owner.control_can_write(1016)
+            self.silent_write_btn.setEnabled(bool(silent))
+            self.silent_write_btn.setToolTip(silent.reason)
         read = owner.control_can_read(*self.CLOUD_READ_REGISTERS)
         self.read_btn.setEnabled(bool(read))
         self.read_btn.setToolTip(read.reason)
@@ -4493,11 +4511,30 @@ class WPControlDialog(QDialog):
                     f"Warmwasser-Solltemperatur wirklich auf {value:.1f} °C schreiben?")
 
     def write_silent(self):
-        current = self._raw(1016, 0) or 0
-        bit = int(self.silent_combo.currentData())
-        value = current | 2 if bit else current & ~2
+        owner = self.main_window
+        context = owner.control_context()
+        enabled = bool(self.silent_combo.currentData())
+        if context.transport == "cloud":
+            error = owner.send_cloud_write(HAN_CONTROL_CODE, "Ein" if enabled else "Aus",
+                                           label="WP-Steuerung Silent Bit 1", control_context=context,
+                                           silent_enabled=enabled)
+            self.status_label.setText(error or "Lese hanControl vor dem Silent-Schalten ...")
+            self._update_control_actions()
+            return
+        current = owner.register_value_sources(1016).local_raw
+        if current is None:
+            self.status_label.setText("Bitte zuerst Register 1016 lesen.")
+            return
+        try:
+            value = silent_word(current, enabled)
+        except ValueError as exc:
+            self.status_label.setText(str(exc))
+            return
+        if value == current:
+            self.status_label.setText("Silent-Anforderung ist bereits wie gewählt.")
+            return
         self._write(1016, value, value, "Silent Bit 1", "Silent schreiben",
-                    f"Silent wirklich {'ein' if bit else 'aus'}schalten?")
+                    f"Silent wirklich {'ein' if enabled else 'aus'}schalten?")
 
     def read_from_wp(self):
         if not self.isVisible():
@@ -10835,7 +10872,7 @@ class MainWindow(QMainWindow):
         if error:
             QMessageBox.warning(self, "WarmLink Cloud", error)
 
-    def send_cloud_write(self, cloud_code: str, value: str, device_code: str | None = None, label: str = "", *, control_context=None, commands=None, mask_baselines=None):
+    def send_cloud_write(self, cloud_code: str, value: str, device_code: str | None = None, label: str = "", *, control_context=None, commands=None, mask_baselines=None, silent_enabled=None):
         origin_context = self.control_context()
         direct_cloud_action = control_context is None
         if direct_cloud_action:
@@ -10846,7 +10883,10 @@ class MainWindow(QMainWindow):
             return "Keine gültige Cloud-Steuerverbindung."
         from cloud.cloud_write_helpers import validate_cloud_commands
         try:
-            validate_cloud_commands(commands or ((cloud_code, value),))
+            if silent_enabled is None:
+                validate_cloud_commands(commands or ((cloud_code, value),))
+            elif direct_cloud_action or cloud_code != HAN_CONTROL_CODE or commands is not None or type(silent_enabled) is not bool:
+                raise ValueError("Für hanControl steht nur die Silent-Steuerung zur Verfügung.")
         except ValueError as exc:
             return str(exc)
         if self._is_firmware_capture_mode():
@@ -10895,6 +10935,7 @@ class MainWindow(QMainWindow):
             use_saved_token=bool(self.settings.get("warmlink_cloud", {}).get("save_token", True)),
             write_guard=write_guard, commands=commands,
             **({"mask_baselines": mask_baselines} if mask_baselines is not None else {}),
+            **({"silent_enabled": silent_enabled} if silent_enabled is not None else {}),
         )
         self.cloud_write_worker.moveToThread(self.cloud_write_thread)
         self.cloud_write_thread.started.connect(self.cloud_write_worker.run)
@@ -10934,7 +10975,9 @@ class MainWindow(QMainWindow):
         if context is not None:
             confirmed = ", ".join(data.get("confirmed_codes", [])) or "keine"
             text = data.get("validation_error")
-            if not text:
+            if data.get("unchanged"):
+                text = "Silent-Anforderung bereits wie gewählt. Frischer Cloud-Wert bestätigt."
+            elif not text:
                 text = ("Cloud-Schreiben und Readback abgeschlossen: " if data.get("sequence_complete")
                         else "Cloud-Sequenz läuft; Readback bestätigt: ") + confirmed
                 if not data.get("api_success"):
@@ -10971,6 +11014,8 @@ class MainWindow(QMainWindow):
         if data.get("validation_error"):
             self.statusBar().showMessage(data["validation_error"], 15000)
             self._log(data["validation_error"])
+        elif ok and data.get("unchanged"):
+            self._log(f"Cloud-Ausgangswert für {cloud_code} bestätigt. Kein Schreibrequest erforderlich.")
         elif ok:
             # V0.2.44 fix4: Erfolg/Readback nur noch im Log. Kein Erfolgs-Popup,
             # damit Rechtsklick-Schreiben nicht am Ende wie "keine Rueckmeldung" wirkt.

@@ -19,6 +19,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
+from cloud.han_control import HAN_CONTROL_CODE, han_control_word, silent_word
 from cloud.warmlink_codes import RETRY_WHEN_EMPTY_CLOUD_CODES, WARMLINK_PRODUCT_IDS
 from cloud.io_coordinator import serialized_cloud_io
 from cloud.device_metadata import debug_sim_status, safe_device_metadata
@@ -567,7 +568,17 @@ class WarmLinkCloudApi:
     def write_control_batch(self, device_code, commands):
         """Send the confirmed param[] format once, never replay a control write."""
         from cloud.cloud_write_helpers import validate_cloud_commands
-        commands = validate_cloud_commands(commands)
+        return self._post_control_batch(device_code, validate_cloud_commands(commands))
+
+    def write_silent_from_word(self, device_code, baseline, enabled):
+        """Post the one authorized bit change from a fresh device word."""
+        raw = han_control_word(baseline)
+        word = silent_word(raw, enabled)
+        if word == raw:
+            raise ValueError("Keine Änderung am Silent-Bit erforderlich.")
+        return self._post_control_batch(device_code, ((HAN_CONTROL_CODE, f"{word:016b}"),))
+
+    def _post_control_batch(self, device_code, commands):
         if not str(device_code or "").strip():
             raise ValueError("deviceCode fehlt für Cloud-Schreiben")
         payload = {"appId": "16", "param": [

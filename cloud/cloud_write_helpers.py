@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
+from cloud.han_control import HAN_CONTROL_CODE, han_control_word
 from cloud.operating_timer import (
     M_TIMER_CODES, M_CODE_REGISTERS, M_MASK_CODES, M_SCALED_CODES,
     m_timer_word, m_timer_write_value, m_mask_batches,
@@ -208,6 +209,11 @@ def cloud_readback_matches(code, requested, row):
     if (not row.get("supported") or row.get("value") is None
             or any(row.get(flag) for flag in ("cached", "stale", "currentEmpty"))):
         return False
+    if code == HAN_CONTROL_CODE:
+        try:
+            return han_control_word(requested) == han_control_word(row["value"])
+        except ValueError:
+            return False
     if code in M_CODE_REGISTERS:
         try:
             if code in M_SCALED_CODES:

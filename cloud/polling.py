@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from cloud.han_control import HAN_CONTROL_CODE
 from cloud.register_resolver import resolve_cloud_register
 from cloud.warmlink_codes import RETRY_WHEN_EMPTY_CLOUD_CODES, cloud_hint
 
@@ -30,7 +31,7 @@ def classify_cloud_codes(codes, definitions=None):
     groups = {"live": [], "static": [], "other": []}
     for code in dict.fromkeys(codes):
         register = resolve_cloud_register(code, cloud_hint(code), definitions)
-        group = "live" if code in RAW_FAULT_LIVE_CODES or (register is not None and 2000 <= register <= 2999) else (
+        group = "live" if code == HAN_CONTROL_CODE or code in RAW_FAULT_LIVE_CODES or (register is not None and 2000 <= register <= 2999) else (
             "static" if register is not None and 1000 <= register <= 1999 else "other")
         groups[group].append(code)
     return groups

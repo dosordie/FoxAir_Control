@@ -528,12 +528,52 @@ Cloud-Schreibbarkeit wird **pro Register und Aktion** geprüft:
 | --- | --- |
 | WP Ein/Aus (1011 / Power), Modus (1012 / Mode) | bestätigt schreibbar |
 | WP WW-/Heiz-/Kühlsollwert (1157–1159 / R01–R03) | bestätigt schreibbar; Engineeringtemperatur |
-| Silent (1016 Bit 1) | nur lokal; kein bestätigter Cloudcode |
+| Silent-Anforderung (1016 Bit 1) | `hanControl`, gezieltes Ein/Aus mit frischem Ausgangswort |
 | AT H36-Modus (1236) | bestätigt schreibbar |
 | AT Linear (1234 und 1235) | bestätigt; geänderte Werte gemeinsam |
 | AT 7-Punkt-Kurve | alle sieben Punkte bestätigt; geänderte Werte als Batch |
 | SG01–SG08 | Lesen und Schreiben bestätigt; SG01 als separate Sicherheitsbarriere |
 | SG Status / 8801 | Status read-only; 8801 ohne Cloud-Schreibpfad |
+
+### Manuelle Silent-Anforderung über `hanControl`
+
+Die WarmLink-App sendet im Mute-Mitschnitt die case-sensitive Kennung
+`hanControl`. Der Desktop ordnet sie MAIN 1016 zu und liest sie im Initialscan,
+im Live-Poll und über **WP-Steuerung → Werte lesen**. Der Payload für den
+Schreibzugriff ist ein 16-stelliger BINARY-String mit dem niederwertigsten Bit
+rechts. Die im Mitschnitt beobachteten Wörter waren `0000000000000010`
+und `0000000000000000`. Bei der Abfrage akzeptiert der Desktop auch einen
+unsigned JSON-Ganzzahlwert von 0 bis 65535.
+
+Der vorhandene Silent-Schalter ändert ausschließlich **Bit 1**. Im Cloud-Modus
+hält der CommandWorker die Account-Sperre über Ausgangslesung, den einzelnen
+POST an `app/device/control?lang=de` und das anschließende Readback. Er
+prüft das vollständige zurückgelesene Wort. Bei unverändertem Zielzustand
+genügt der Sitzungswert aus der frischen Abfrage. Fehlt das Ausgangswort, ist es
+ungültig oder würde der POST ein bereits gesetztes Aktionsbit auslösen,
+bricht der Worker ab. Bit 0 steht im lokalen Mapping für manuelles Abtauen,
+Bit 2 für manuelles Heizen. Beide bleiben ohne Cloud-Schreibpfad. Andere
+Bits behalten bei einem POST ihren gelesenen Zustand. Readback-Versuche
+lösen keinen weiteren Schreibrequest aus.
+
+1016 Bit 1 ist eine manuelle Anforderung. H22 (1030) schaltet die Funktion
+frei. Der Silent-Timer ist eine separate Anforderungsquelle und MAIN 2108
+meldet den gebildeten Lüfter-Stummschaltstatus lokal. V3.5 nimmt die
+manuelle Anforderung nach nominell acht Stunden zurück. 1016 ist vom
+Backup/Restore ausgeschlossen. Der zeitgleiche Cloud-/Modbus-Abgleich
+am Gerät steht aus. [Issue #216](https://github.com/dosordie/FoxAir_Control/issues/216)
+
+### Nutzung im Web-Katalog
+
+Der bestehende Web-Exporter übernimmt `hanControl` mit `register=1016`,
+`confidence=confirmed` und `write_allowed=false` aus dem Desktop-Quellstand.
+`write_allowed` betrifft allgemeine Schreibaufträge für das ganze Wort.
+Die gezielte Aktion ist in den Desktop-Metadaten zusätzlich durch
+`cloud_silent_bit_write=1` ausgewiesen. Für eine spätere Web-Integration
+kann der Export die Desktop-Polling-Klassifizierung aus `cloud/polling.py`
+verwenden: `hanControl` ist ein Livewert trotz seiner 1xxx-Adresse. Eine
+Web-Schaltfläche muss den gezielten Ablauf mit Vorablesung, Schutz der
+Aktionsbits und Rücklesen übernehmen.
 
 Mehrregisteraktionen werden vor dem Senden vollständig auf Schreibfreigaben
 und gültige Werte geprüft. Vier schreibbare von sieben Punkten reichen nicht.

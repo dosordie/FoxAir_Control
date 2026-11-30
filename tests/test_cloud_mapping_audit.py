@@ -101,7 +101,7 @@ def test_every_confirmed_mapping_projects_to_main(application, code, local_prese
                                 info.name, info.dtype, time.time())
         window._upsert_register_row(local, changed=False)
         window.last_values[register] = 4321
-    window.apply_cloud_rows_to_main([cloud_row("1", code)])
+    window.apply_cloud_rows_to_main([cloud_row(f"{1:016b}" if code == "hanControl" else "1", code)])
     assert window.cloud_overlay_by_reg[register]["code"] == code
     assert window.cloud_overlay_by_reg[register]["engineering_value"] == 1
     assert register in window.table_rows

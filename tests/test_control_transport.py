@@ -58,6 +58,15 @@ def test_connected_local_path_wins_for_reads_and_writes(window, monkeypatch, bac
     wp.write_target(); at.write_mode()
     assert writes[0][0:2] == (1157, 420)  # Default mode is WW.
     assert writes[1][0] == 1236
+    wp.silent_combo.setCurrentIndex(1)
+    wp.write_silent()
+    assert len(writes) == 2  # No local baseline.
+    window.last_values[1016] = 0x8010
+    wp.write_silent()
+    assert writes[-1][0:2] == (1016, 0x8012)
+    window.last_values[1016] = 0x8011
+    wp.write_silent()
+    assert len(writes) == 3  # The defrost action bit is not replayed.
     wp.close(); at.close()
 
 
@@ -89,9 +98,11 @@ def test_wp_targeted_read_has_no_backlog_and_routes_live_values(window, monkeypa
     assert len(requests) == 1
     request = requests[0]
     assert request.purpose == "wp_control"
-    assert set(request.codes) == {"Power", "Mode", "ModeState", "R01", "R02", "R03", "H36", "2014", "T01", "T02", "T08", "T04", "T39"}
+    assert set(request.codes) == {"Power", "Mode", "ModeState", "R01", "R02", "R03", "H36", "2014", "T01", "T02", "T08", "T04", "T39", "hanControl"}
     wp.cloud_read_finished(request.cycle_id, [cloud_row(1, "Power"), cloud_row(1, "Mode"),
-        cloud_row(42, "R02"), cloud_row(50, "R01"), cloud_row(40, "2014"), cloud_row(10, "T04")], "")
+        cloud_row(42, "R02"), cloud_row(50, "R01"), cloud_row(40, "2014"), cloud_row(10, "T04"),
+        cloud_row("0000000000000010", "hanControl")], "")
+    assert wp.silent_state_label.text() == "Ein" and wp.fan_mute_status.text() == "--"
     assert wp.target_spin.value() == 42 and wp.ww_target_spin.value() == 50
     assert wp._value(2014) == 40
     assert wp._value(2011) is None and wp._value(2013) is None
@@ -192,9 +203,10 @@ def test_wp_buttons_use_dispatcher_and_one_confirmation(window, monkeypatch):
     wp.ww_target_spin.setValue(43); wp.write_ww_target()
     assert writes == [("Power", "1"), ("Mode", "1"), ("R02", "42.0"), ("R01", "43.0")]
     assert confirms == []
-    assert not wp.silent_write_btn.isEnabled()
+    assert wp.silent_write_btn.isEnabled()
+    wp.silent_combo.setCurrentIndex(1)
     wp.write_silent()
-    assert len(writes) == 4 and not confirms
+    assert writes[-1] == ("hanControl", "Ein") and len(writes) == 5 and not confirms
     wp.close()
 
 

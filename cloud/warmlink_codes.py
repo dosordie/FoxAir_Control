@@ -15,6 +15,7 @@ zusätzliche Cloud-Aliase/Livewerte aus direkten getDataByCode-Gegenchecks ergä
 
 from __future__ import annotations
 
+from cloud.han_control import HAN_CONTROL_CODE
 from cloud.warmlink_ios308_catalog import WARMLINK_IOS308_CODES, WARMLINK_IOS308_CODE_SET, ios308_code_metadata
 
 from cloud.warmlink_644_catalog import (
@@ -3010,7 +3011,11 @@ WARMLINK_CLOUD_CODE_HINTS: dict[str, dict[str, object]] = {'1206': {'allow_code_
                        'rangeEnd': '3.5',
                        'rangeStart': '0',
                        'write_allowed': False},
- 'hanControl': {'cloud_dataType': 'BINARY'},
+ 'hanControl': {'cloud_dataType': 'BINARY', 'dataType': 'BITWORD16',
+                'confidence': 'confirmed', 'allow_code_mismatch': True, 'modbus_register': 1016,
+                'name': 'Manuelle Anforderungen / Silent',
+                'note': 'Issue #216: Mute-Mitschnitt und Projektzuordnung zu MAIN 1016. Zeitgleicher Cloud-/Modbus-Abgleich offen.',
+                'write_allowed': False, 'cloud_silent_bit_write': 1},
  'MainBoard Version': {'allow_code_mismatch': True,
                         'cloud_dataType': 'DIGI1',
                         'confidence': 'confirmed',
@@ -3290,7 +3295,7 @@ for _code, (_reg, _name, _unit) in _CONSOLIDATED_T_READ_MAPPINGS.items():
         "note": "Cloud→MAIN mapping confirmed by consolidation request 2026-11-08; cloud values retain API engineering scale.",
     }
 PUMP_PWM_CLOUD_CODES = ("2115", "2116")
-RETRY_WHEN_EMPTY_CLOUD_CODES = WARMLINK_IOS308_CODE_SET.union(PUMP_PWM_CLOUD_CODES)
+RETRY_WHEN_EMPTY_CLOUD_CODES = WARMLINK_IOS308_CODE_SET.union(PUMP_PWM_CLOUD_CODES, (HAN_CONTROL_CODE,))
 for _code, _name, _value in zip(PUMP_PWM_CLOUD_CODES, ("UP PWM aktuell", "PWM-Rückmeldung der UP"), (56, 9)):
     WARMLINK_CLOUD_CODE_HINTS[_code] = {
         "confidence": "confirmed", "modbus_register": int(_code), "allow_code_mismatch": True,

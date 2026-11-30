@@ -13,7 +13,7 @@ FIELDS = (
     "raw_format", "persistence", "interface", "ui_visibility",
     "byte_fields", "write_backends", "availability", "contact_active_low_bits",
     "contact_unassigned_bits", "contact_unknown_polarity_bits", "cloud_local_unit",
-    "write_min", "write_max", "write_enum", "source",
+    "write_min", "write_max", "write_enum", "source", "cloud_code", "cloud_silent_bit_write",
 )
 KNOWLEDGE_FIELDS = ("description", "knowledge", "notes", "note", "range", "default")
 

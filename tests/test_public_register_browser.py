@@ -29,6 +29,9 @@ def test_public_register_browser_preserves_packed_fields_and_diagnostics(tmp_pat
     assert rows[2179]["availability"]["engineering_bounds"] == [0, 100]
     assert 14 in rows[2034]["contact_unknown_polarity_bits"]
     assert rows[2034]["access"] == "Nur lesen"
+    assert rows[1016]["cloud_code"] == "hanControl"
+    assert rows[1016]["cloud_silent_bit_write"] == 1
+    assert set(rows[1016]["bit_map"]) == {"0", "1", "2"}
 
     for address, label in ((2157, "PV_Power"), (2158, "NaturalGasPrice")):
         row = rows[address]

@@ -24,6 +24,7 @@ from cloud.warmlink_api import (
     normalize_house_list,
 )
 from cloud.cloud_write_helpers import cloud_readback_matches, validate_cloud_commands, cloud_command_batches
+from cloud.han_control import HAN_CONTROL_CODE, han_control_word, silent_word
 from cloud.io_coordinator import serialized_cloud_io
 from cloud.known_devices import merge_discovered_and_known_devices, merge_device_sources, select_available_device_code
 from cloud.known_devices import validation_has_value
@@ -744,7 +745,7 @@ class WarmLinkCloudCommandWorker(QObject):
         timeout_s: float = 15.0,
         initial_token: str | None = None,
         load_credentials: bool = False, use_saved_token: bool = True,
-        write_guard=None, commands=None, mask_baselines=None,
+        write_guard=None, commands=None, mask_baselines=None, silent_enabled=None,
     ) -> None:
         super().__init__()
         self.username = str(username or "").strip()
@@ -761,6 +762,7 @@ class WarmLinkCloudCommandWorker(QObject):
         self.write_guard = write_guard
         self.commands = tuple(commands) if commands is not None else ((self.code, self.value),)
         self.mask_baselines = dict(mask_baselines or {})
+        self.silent_enabled = silent_enabled
 
     @Slot()
     @serialized_cloud_io
@@ -768,8 +770,14 @@ class WarmLinkCloudCommandWorker(QObject):
         confirmed = []
         try:
             self._check_write_guard()
-            commands = validate_cloud_commands(self.commands)
-            batches = cloud_command_batches(commands, mask_baselines=self.mask_baselines)
+            silent = self.silent_enabled is not None
+            if silent:
+                if type(self.silent_enabled) is not bool or self.code != HAN_CONTROL_CODE or len(self.commands) != 1 or self.commands[0][0] != HAN_CONTROL_CODE:
+                    raise ValueError("Ungültiger Silent-Auftrag.")
+                commands = ((HAN_CONTROL_CODE, "Ein" if self.silent_enabled else "Aus"),)
+            else:
+                commands = validate_cloud_commands(self.commands)
+                batches = cloud_command_batches(commands, mask_baselines=self.mask_baselines)
             if not self.device_code:
                 raise WarmLinkCloudError("Keine explizite Cloud-Geräteauswahl; Schreiben abgebrochen.")
             if self.dry_run:
@@ -786,6 +794,21 @@ class WarmLinkCloudCommandWorker(QObject):
                 self.log.emit("WarmLink Cloud schreiben: Login ...")
                 api.login()
 
+            if silent:
+                self._check_write_guard()
+                row = self._fresh_han_control(api)
+                self._check_write_guard()
+                baseline = han_control_word(row["value"])
+                target = silent_word(baseline, self.silent_enabled)
+                commands = ((HAN_CONTROL_CODE, f"{target:016b}"),)
+                batches = (commands,)
+                if target == baseline:
+                    self.result.emit({"command_code": HAN_CONTROL_CODE, "sent": False,
+                                      "api_success": True, "readback_verified": True,
+                                      "sequence_complete": True, "unchanged": True, "readback": row,
+                                      "confirmed_codes": [HAN_CONTROL_CODE]})
+                    return
+
             for batch in batches:
                 self._check_write_guard()
                 codes = [code for code, _value in batch]
@@ -793,7 +816,10 @@ class WarmLinkCloudCommandWorker(QObject):
                 try:
                     # No token replay, endpoint fallbacks, automatic rollback or
                     # single-write fallback after an ambiguous response.
-                    response = api.write_control_batch(self.device_code, batch)
+                    if silent:
+                        response = api.write_silent_from_word(self.device_code, baseline, self.silent_enabled)
+                    else:
+                        response = api.write_control_batch(self.device_code, batch)
                     data["sent"] = True
                     self._check_write_guard()
                     data.update(response)
@@ -815,8 +841,11 @@ class WarmLinkCloudCommandWorker(QObject):
                             if (not api.success(response) or str(response.get("error_code", "0")) != "0"
                                     or int(response.get("http_status", 200)) >= 400):
                                 raise WarmLinkCloudError("Readback-API hat die Anfrage nicht bestätigt.")
-                            rows_by_code = {row["code"]: row for row in normalize_data_values(response, codes)
-                                            if row.get("code") in codes}
+                            rows = [row for row in normalize_data_values(response, codes) if row.get("code") in codes]
+                            if silent and len(rows) != 1:
+                                rows_by_code = {}
+                                raise WarmLinkCloudError("Kein eindeutiges hanControl-Readback.")
+                            rows_by_code = {row["code"]: row for row in rows}
                             # Verify one fresh snapshot. Never combine old cached
                             # confirmations with a newer contradictory response.
                             verified_codes = {code for code, value in batch
@@ -859,6 +888,18 @@ class WarmLinkCloudCommandWorker(QObject):
             self.error.emit(translate_cloud_error_message(str(exc)) + f" Bestätigt: {', '.join(confirmed) or 'keine'}; kein Rollback.")
         finally:
             self.finished.emit()
+
+    def _fresh_han_control(self, api):
+        response = api.get_data_by_code(self.device_code, [HAN_CONTROL_CODE])
+        if (not api.success(response) or str(response.get("error_code", "0")) != "0"
+                or int(response.get("http_status", 200)) >= 400):
+            raise WarmLinkCloudError("hanControl konnte vor dem Schreiben nicht gelesen werden.")
+        rows = [row for row in normalize_data_values(response, [HAN_CONTROL_CODE])
+                if row["code"] == HAN_CONTROL_CODE]
+        if (len(rows) != 1 or not rows[0].get("supported")
+                or any(rows[0].get(flag) for flag in ("cached", "stale", "currentEmpty"))):
+            raise WarmLinkCloudError("Kein eindeutiger frischer hanControl-Ausgangswert. Silent wurde nicht geschrieben.")
+        return rows[0]
 
     def _check_write_guard(self):
         if self.write_guard is not None and not self.write_guard():

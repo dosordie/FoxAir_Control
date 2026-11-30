@@ -15,6 +15,7 @@ from cloud.operating_timer import M_CODE_REGISTERS
 # local register map.  Keep this deliberately explicit: spelling alone must
 # never turn an unknown/candidate cloud code into a mapping.
 CONFIRMED_REGISTER_ALIASES: dict[str, int] = {
+    "hanControl": 1016,
     "2014": 2014,
     "Zone 1 Room Temp": 2160,
     "Zone 2 Mixing Temp": 2161,

@@ -7,6 +7,7 @@ import math
 from typing import Any, Mapping
 
 from core.foxair_phnix_core import decode_contact_bits, unavailable_register_value
+from cloud.han_control import HAN_CONTROL_CODE, han_control_word
 from cloud.metadata import resolve_cloud_unit
 from cloud.register_resolver import resolve_cloud_field
 
@@ -84,8 +85,10 @@ def translate_cloud_value(
         return TranslatedCloudValue(value, None, "Nicht verfügbar")
     binary = str(live.get("dataType") or live.get("dataTypeAi") or hint.get("cloud_dataType") or hint.get("dataType") or "").upper() in {"BINARY", "BITWORD16"}
     try:
-        raw = parse_cloud_number(value, binary=binary)
+        raw = han_control_word(value) if cloud_code == HAN_CONTROL_CODE else parse_cloud_number(value, binary=binary)
     except (TypeError, ValueError):
+        if cloud_code == HAN_CONTROL_CODE:
+            return TranslatedCloudValue(value, None, "Ungültiges hanControl-Wort")
         return TranslatedCloudValue(value, str(value), str(value))
     if isinstance(raw, float) and not math.isfinite(raw):
         return TranslatedCloudValue(value, None, "Ungültiger Messwert")
