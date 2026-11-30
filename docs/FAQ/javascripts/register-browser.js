@@ -38,6 +38,27 @@
       return '<dt>'+esc(e[0])+'</dt><dd>'+esc(pretty(e[1]))+'</dd>';
     }).join("")+'</dl>';
   }
+  function fieldCodes(r) {
+    return [r.code].concat(Object.values(r.byte_fields||{}).map(function(f){return f.code;}))
+      .filter(Boolean).join(" / ");
+  }
+  function byteFields(fields) {
+    if (!fields || typeof fields!=="object") return "";
+    var positions=["low","high"].filter(function(p){return fields[p];});
+    if (!positions.length) return "";
+    return '<h3>Gepackte Registerfelder</h3><p>Teilfelder getrennt betrachten; beim Schreiben das jeweils andere Byte erhalten. Keine Freigabe zum Schreiben des gesamten Worts.</p>'+
+      positions.map(function(p){
+        var f=fields[p], label=p==="low"?"Low Byte (Bits 0–7)":"High Byte (Bits 8–15)";
+        var facts=[attr("Typ",f.type),attr("Einheit",f.unit),attr("Standardwert",f.default),
+          attr("Rohwert Minimum",f.write_min),attr("Rohwert Maximum",f.write_max),
+          attr("Zugriff",f.write_allowed===true?"Teilfeld schreibbar":f.write_allowed===false?"Nur lesen":null),
+          attr("Speicherung",f.persistence),attr("Weitere Werte",f.nonzero_label)].join("");
+        return '<h4>'+esc(label+" – "+[f.code,f.name].filter(Boolean).join(" "))+'</h4>'+
+          (f.description?'<p>'+esc(f.description)+'</p>':"")+
+          (facts?'<dl class="fox-rb-facts">'+facts+'</dl>':"")+
+          mapping("Werte und Bedeutung",f.value_map);
+      }).join("");
+  }
   function makeDetail(r) {
     var k=r.knowledge||{};
     var link=new URL(window.location.href);
@@ -48,7 +69,11 @@
       attr("Firmware",r.firmware),attr("Parametergruppe",r.block||r.group),
       attr("Schnittstelle",r.interface),attr("Rohwertformat",r.raw_format),
       attr("Speicherung",r.persistence),attr("Quell-Slave",r.source_slave),
-      attr("Quellregister",r.source_register),attr("Mainboard-Bezüge",r.main_aliases)
+      attr("Quellregister",r.source_register),attr("Mainboard-Bezüge",r.main_aliases),
+      attr("Schreibwege",r.write_backends),attr("Cloud-Einheit",r.cloud_local_unit),
+      attr("Rohwert Minimum",r.write_min),attr("Rohwert Maximum",r.write_max),
+      attr("Aktiv-Low-Bits",r.contact_active_low_bits),attr("Unbelegte Bits",r.contact_unassigned_bits),
+      attr("Bits mit ungeklärter Polarität",r.contact_unknown_polarity_bits),attr("Quelle",r.source)
     ].join("");
     return '<tr class="fox-rb-detailrow"><td colspan="5"><div class="fox-rb-detail">'+
       (r.description ? '<strong>Beschreibung</strong><p>'+esc(r.description)+'</p>' : "")+
@@ -56,6 +81,8 @@
       mapping("Werte und Bedeutung",r.value_map)+
       mapping("Bit-Belegung",r.bit_map)+
       mapping("Bit-Erklärungen",r.bit_descriptions)+
+      byteFields(r.byte_fields)+
+      mapping("Bedingungen für gültige Messwerte",r.availability)+
       (extras ? '<dl class="fox-rb-facts">'+extras+'</dl>' : "")+
       (Object.keys(k).length ? '<section class="fox-rb-knowledge"><h3>Ergänzendes Wissen</h3>'+
         (k.description ? '<p>'+esc(pretty(k.description))+'</p>' : "")+
@@ -72,7 +99,7 @@
     var open=s.selected===r.id;
     return '<tr>'+
       '<td class="fox-rb-number">'+esc(r.id)+'</td>'+
-      '<td>'+esc(r.code||"–")+'</td>'+
+      '<td>'+esc(fieldCodes(r)||"–")+'</td>'+
       '<td><button class="fox-rb-open" type="button" data-open="'+esc(r.id)+
       '" aria-expanded="'+(open?"true":"false")+'">'+
       esc(r.name||"Unbekanntes Register")+' <span aria-hidden="true">'+(open?"▴":"▾")+'</span></button></td>'+
@@ -103,12 +130,12 @@
       if(s.category!=="all"&&r.category!==s.category)return false;
       if(s.block!=="all"&&String(r.block||r.group||"")!==s.block)return false;
       if(s.access==="read"&&r.access!=="Nur lesen")return false;
-      if(s.access==="write"&&!["Lesen / Schreiben","Schreiben"].includes(r.access))return false;
+      if(s.access==="write"&&!["Lesen / Schreiben","Schreiben","Teilfelder schreibbar"].includes(r.access))return false;
       return terms.every(function(t){return r._search.includes(t);});
     });
     s.shown.sort(function(a,b){
       var result=s.sort==="id"?a.id-b.id||collator.compare(a.category,b.category):
-        collator.compare(String(a[s.sort]||""),String(b[s.sort]||""));
+        collator.compare(s.sort==="code"?fieldCodes(a):String(a[s.sort]||""),s.sort==="code"?fieldCodes(b):String(b[s.sort]||""));
       return s.desc?-result:result;
     });
     render();
@@ -119,7 +146,8 @@
     s.all.forEach(function(r){
       r._search=normal([r.id,r.name,r.code,r.block,r.group,r.type,r.description,
         r.notes,r.note,r.unit,r.firmware,r.app_label,r.access,r.value_map,
-        r.bit_map,r.bit_descriptions,r.knowledge,catLabel(r.category)].map(pretty).join(" "));
+        r.bit_map,r.bit_descriptions,r.byte_fields,r.write_backends,r.availability,
+        r.contact_active_low_bits,r.contact_unassigned_bits,r.contact_unknown_polarity_bits,r.knowledge,catLabel(r.category)].map(pretty).join(" "));
     });
     root.innerHTML=
       '<div class="fox-rb-toolbar">'+

@@ -18,3 +18,6 @@ Durchsuche die bekannten **FoxAir-/PHNIX-Register** nach Nummer, Parametercode, 
 **Quellen:** [Mainboard-Register](https://github.com/dosordie/FoxAir_Control/blob/main/data/foxair_phnix_registers.json) · [Display-Register](https://github.com/dosordie/FoxAir_Control/blob/main/data/foxair_phnix_display_registers.json) · [Ergänzendes Wissen](https://github.com/dosordie/FoxAir_Control/blob/main/data/foxair_phnix_knowledge.json)
 
 Die Daten werden beim Website-Build automatisch neu eingelesen. Die Originaldateien bleiben unverändert.
+
+
+**Gepackte Register:** Bei Registerwörtern mit mehreren unabhängigen Bytefeldern zeigt der Browser die einzelnen Codes, Wertebereiche und Schreibfreigaben getrennt an. „Teilfelder schreibbar“ ist keine Freigabe zum Schreiben des gesamten Registerworts. Diagnosewerte können von der Anlagenkonfiguration und Sensorfehlern abhängen.

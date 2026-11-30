@@ -11,6 +11,9 @@ FIELDS = (
     "bit_map", "bit_descriptions", "range", "default", "write_allowed",
     "namespace", "source_slave", "source_register", "main_aliases",
     "raw_format", "persistence", "interface", "ui_visibility",
+    "byte_fields", "write_backends", "availability", "contact_active_low_bits",
+    "contact_unassigned_bits", "contact_unknown_polarity_bits", "cloud_local_unit",
+    "write_min", "write_max", "write_enum", "source",
 )
 KNOWLEDGE_FIELDS = ("description", "knowledge", "notes", "note", "range", "default")
 
@@ -32,6 +35,11 @@ def clean(value):
 def access(entry):
     if entry.get("write_allowed") is False:
         return "Nur lesen"
+    if entry.get("byte_fields"):
+        return "Teilfelder schreibbar" if any(
+            field.get("write_allowed") is True for field in entry["byte_fields"].values()
+            if isinstance(field, dict)
+        ) else "Nur lesen"
     mode = str(entry.get("mode", "")).lower()
     if "w" in mode and ("r" in mode or "/" in mode):
         return "Lesen / Schreiben"
