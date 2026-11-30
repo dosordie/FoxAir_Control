@@ -210,3 +210,7 @@ class ReaderSessionGuard(QObject):
     @Slot(int, int, int, str)
     def failed(self, addr, quantity, slave, error):
         self._deliver(self.owner._on_warmlink_read_failed, addr, quantity, slave, error)
+
+    @Slot(object, str)
+    def tcp_failed(self, request, error):
+        self._deliver(self.owner._on_modbus_tcp_failed, request, error)

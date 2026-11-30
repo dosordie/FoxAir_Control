@@ -174,6 +174,7 @@ class ParameterSettingsDialog(QDialog):
         "G": "Legionellen",
         "P": "Pumpe",
         "SG": "SG Ready",
+        "DP": "Taupunkt",
     }
 
     def __init__(self, main_window: "MainWindow"):
@@ -253,7 +254,7 @@ class ParameterSettingsDialog(QDialog):
                     block = field_codes[0].rstrip("0123456789")
             if not code and block == "T":
                 code = str(reg_no)
-            if not code:
+            if not code and block != "ENG":
                 # Kompatibilitaet fuer Alt-Mappings, bei denen der Code nur im App-Label steckt.
                 m = self.PARAM_RE.search(str(data.get("name", "")) + " " + app_label)
                 if not m:

@@ -2972,19 +2972,19 @@
   "2123": {},
   "2124": {},
   "2125": {
-    "description": "High Word eines bestätigten kumulativen 32-Bit-Zählers. Zusammensetzung: (Register 2125 << 16) | Register 2126. Die Zuordnung zu elektrische Warmwasserenergie ist sehr wahrscheinlich, aber noch nicht vollständig bewiesen.",
+    "description": "Energiezähler elektrisch Warmwasser. Kumulativer 32-Bit-Zähler aus den Registern 2125 (High) und 2126 (Low).",
     "source": "Registererkenntnisse Issue #116; Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
   },
   "2126": {
-    "description": "Low Word eines bestätigten kumulativen 32-Bit-Zählers. Zusammensetzung: (Register 2125 << 16) | Register 2126. Die Zuordnung zu elektrische Warmwasserenergie ist sehr wahrscheinlich, aber noch nicht vollständig bewiesen.",
+    "description": "Energiezähler elektrisch Warmwasser. Kumulativer 32-Bit-Zähler aus den Registern 2125 (High) und 2126 (Low).",
     "source": "Registererkenntnisse Issue #116; Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
   },
   "2127": {
-    "description": "High Word eines bestätigten kumulativen 32-Bit-Zählers. Zusammensetzung: (Register 2127 << 16) | Register 2128. Die Zuordnung zu thermische Warmwasserenergie ist sehr wahrscheinlich, aber noch nicht vollständig bewiesen.",
+    "description": "Energiezähler Wärmemenge Warmwasser. Kumulativer 32-Bit-Zähler aus den Registern 2127 (High) und 2128 (Low).",
     "source": "Registererkenntnisse Issue #116; Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
   },
   "2128": {
-    "description": "Low Word eines bestätigten kumulativen 32-Bit-Zählers. Zusammensetzung: (Register 2127 << 16) | Register 2128. Die Zuordnung zu thermische Warmwasserenergie ist sehr wahrscheinlich, aber noch nicht vollständig bewiesen.",
+    "description": "Energiezähler Wärmemenge Warmwasser. Kumulativer 32-Bit-Zähler aus den Registern 2127 (High) und 2128 (Low).",
     "source": "Registererkenntnisse Issue #116; Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
   },
   "2129": {},

@@ -70,3 +70,10 @@ Abtauende“. [#213](https://github.com/dosordie/FoxAir_Control/issues/213)
 | WarmLink-Mapping und Desktop-Cloud-Anzeige | `cloud/register_resolver.py`, `cloud/warmlink_codes.py`, `cloud/metadata.py`, `cloud/mapping_audit.py`, `cloud/warmlink_value_translator.py`, `dialogs/cloud_dialog.py`, `dialogs/cloud_table_helpers.py` |
 | SG-Cloud-Snapshot | `dialogs/sg_ready_editor_dialog.py` behält die Vollständigkeitsanzeige, wenn Live-Statusmeldungen eintreffen |
 | Verifikation | `tests/test_warmlink_v35_register_audit.py` und vorhandene Register-, Cloud- und Transporttests |
+
+## Desktop-Nachtrag zu Anzeige und Bedienung
+
+- 2019 trägt wieder die Bezeichnung „Lastausgänge“. O04 ist der historische Anzeigename für Bit 3. Der untersuchte V3.5-Export belegt für dieses Bit keinen aktiven Ausgang. 2034 Bit 3 bleibt S04.
+- Die Kennungen R200–R207 dienen der lokalen Anzeige im Parameterblock R. Sie gehören zu 1212–1214 (Einlass, Auslass, Warmwasser), 1022 (Durchfluss), 1235 (Kennlinienoffset) und 1353–1355 (beide Räume und lokaler Außenfühler).
+- Die Zirkulationstabs lesen und schreiben drei Zeitfenster über den Benutzer-Modbus oder Warmlink RAW. Register 1332 enthält zwei Tagesbytes. Der Editor bewahrt bei 1333 das obere Byte. Die Zuordnung der RTC-Tagesnummern zu Kalendernamen bleibt offen.
+- Die Zone-2-Registerkarte zeigt über WarmLink die sieben verfügbaren Kurvenwerte samt separatem 0-°C-Punkt und die lineare Steigung, sofern das Gerät sie meldet. Lokal sind Z17, der feste Mischwasser-Sollwert und sechs Roh-Stützpunkte verfügbar. Die Zuordnung der lokalen Rohwörter zu Außentemperatur, Skalierung und Cloudcodes bleibt offen. Die Zone-2-Kurvenanzeige ist daher lesend.

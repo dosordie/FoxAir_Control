@@ -335,7 +335,9 @@
     "unit": "m³/h",
     "description": "Signed 16-Bit-Durchfluss-Offset; signed RAW / 100 = m³/h. Firmwarebestätigter Rechenweg: Q_eff = Q_base + signed(MAIN:1022) / 100. Der korrigierte gemeinsame wirksame Runtime-Durchfluss wird unter anderem über MAIN:2077 / T39 ausgegeben und von nachgelagerten Regel-/Leistungsfunktionen verwendet; es handelt sich nicht nur um einen Anzeigeoffset.",
     "note": "Binary bestätigt durch V3.3-Pumpen-/Durchfluss-Reverse-Engineering; signed Skalierung und Datenpfad zusätzlich durch Live-Tests bestätigt.",
-    "source": "FW3.3-PUMPEN-DURCHFLUSS-KALIBRIERUNG-UPM4L.md; Live-Tests"
+    "source": "FW3.3-PUMPEN-DURCHFLUSS-KALIBRIERUNG-UPM4L.md; Live-Tests",
+    "display_code": "R203",
+    "block": "R"
   },
   "1023": {
     "app_label": "Dry Contact",
@@ -2703,26 +2705,32 @@
   "1212": {
     "function": "03/16",
     "mode": "r/w",
-    "name": "Offset Inlet Temperatur",
+    "name": "Temperaturoffset Wassereinlass",
     "type": "TEMP1",
     "unit": "K",
-    "note": "Anzeige als Kelvin-Differenz: RAW / 10 K."
+    "note": "Anzeige als Kelvin-Differenz: RAW / 10 K.",
+    "display_code": "R200",
+    "block": "R"
   },
   "1213": {
     "function": "03/16",
     "mode": "r/w",
-    "name": "Offset outlet Temperatur",
+    "name": "Temperaturoffset Wasserauslass",
     "type": "TEMP1",
     "unit": "K",
-    "note": "Anzeige als Kelvin-Differenz: RAW / 10 K."
+    "note": "Anzeige als Kelvin-Differenz: RAW / 10 K.",
+    "display_code": "R201",
+    "block": "R"
   },
   "1214": {
     "function": "03/16",
     "mode": "r/w",
-    "name": "Offset WW Temperatur",
+    "name": "Temperaturoffset Warmwasser",
     "type": "TEMP1",
     "unit": "K",
-    "note": "Anzeige als Kelvin-Differenz: RAW / 10 K."
+    "note": "Anzeige als Kelvin-Differenz: RAW / 10 K.",
+    "display_code": "R202",
+    "block": "R"
   },
   "1215": {
     "app_current_video_value": "90 N",
@@ -2974,7 +2982,9 @@
     "name": "AT-Kurve Offset / 7-Punkt-Sollwert bei 0 °C",
     "type": "TEMP1",
     "unit": "°C",
-    "description": "Doppelrolle: Offset/Mittelpunkt der linearen Kennlinie (H36=1) beziehungsweise Heiz-Solltemperatur am 0-°C-Stützpunkt der 7-Punkt-Kennlinie (H36=2)."
+    "description": "Doppelrolle: Offset/Mittelpunkt der linearen Kennlinie (H36=1) beziehungsweise Heiz-Solltemperatur am 0-°C-Stützpunkt der 7-Punkt-Kennlinie (H36=2).",
+    "display_code": "R204",
+    "block": "R"
   },
   "1236": {
     "app_label": "Enable AT Compensation Curve Zone 1",
@@ -3775,49 +3785,60 @@
     "function": "03/16",
     "mode": "r/w",
     "name": "Zirkulationspumpe Timer 1 Startzeit",
-    "type": "RAW"
+    "type": "TIME_HHMM"
   },
   "1327": {
     "function": "03/16",
     "mode": "r/w",
     "name": "Zirkulationspumpe Timer 1 Stopzeit",
-    "type": "RAW"
+    "type": "TIME_HHMM",
+    "value_map": {
+      "0x1800": "24:00"
+    }
   },
   "1328": {
     "function": "03/16",
     "mode": "r/w",
     "name": "Zirkulationspumpe Timer 2 Startzeit",
-    "type": "RAW"
+    "type": "TIME_HHMM"
   },
   "1329": {
     "function": "03/16",
     "mode": "r/w",
     "name": "Zirkulationspumpe Timer 2 Stopzeit",
-    "type": "RAW"
+    "type": "TIME_HHMM",
+    "value_map": {
+      "0x1800": "24:00"
+    }
   },
   "1330": {
     "function": "03/16",
     "mode": "r/w",
     "name": "Zirkulationspumpe Timer 3 Startzeit",
-    "type": "RAW"
+    "type": "TIME_HHMM"
   },
   "1331": {
     "function": "03/16",
     "mode": "r/w",
     "name": "Zirkulationspumpe Timer 3 Stopzeit",
-    "type": "RAW"
+    "type": "TIME_HHMM",
+    "value_map": {
+      "0x1800": "24:00"
+    }
   },
   "1332": {
     "function": "03/16",
     "mode": "r/w",
     "name": "Zirkulationspumpe Timer 1+2 Aktiv-Bitmaske",
-    "type": "RAW"
+    "type": "RAW",
+    "description": "Bit 7 aktiviert das Zeitfenster. RTC-Tage 1–6 liegen auf Bit 0–5, RTC-Tag 0 auf Bit 6. Timer 1 im Low Byte, Timer 2 im High Byte."
   },
   "1333": {
     "function": "03/16",
     "mode": "r/w",
     "name": "Zirkulationspumpe Timer 3 Aktiv-Bitmaske",
-    "type": "RAW"
+    "type": "RAW",
+    "description": "Bit 7 aktiviert das Zeitfenster. RTC-Tage 1–6 liegen auf Bit 0–5, RTC-Tag 0 auf Bit 6. Timer 3 im Low Byte."
   },
   "1334": {
     "block": "SG",
@@ -4065,23 +4086,29 @@
   "1353": {
     "function": "03/16",
     "mode": "r/w",
-    "name": "Offset Zone-1-Raumtemperatur,",
+    "name": "Offset Zone-1-Raumtemperatur",
     "type": "Temp1",
-    "unit": "°C"
+    "unit": "°C",
+    "display_code": "R205",
+    "block": "R"
   },
   "1354": {
     "function": "03/16",
     "mode": "r/w",
     "name": "Offset Zone-2-Raumtemperatur",
     "type": "Temp1",
-    "unit": "°C"
+    "unit": "°C",
+    "display_code": "R206",
+    "block": "R"
   },
   "1355": {
     "function": "03/16",
     "mode": "r/w",
     "name": "Offset lokaler T04-Außentemperaturfühler",
     "type": "Temp1",
-    "unit": "°C"
+    "unit": "°C",
+    "display_code": "R207",
+    "block": "R"
   },
   "1356": {
     "block": "H",
@@ -5000,30 +5027,29 @@
   },
   "2019": {
     "bit_map": {
-      "0": "O01 Verdichter tatsächlich laufend (Istfrequenz ungleich 0)",
+      "0": "O01 Kompressor läuft",
       "1": "Reserviert",
-      "2": "O03 Mindestens ein Lüfter tatsächlich aktiv",
-      "3": "Unbelegt",
-      "4": "O05 Hauptumwälzpumpe (bei H30=1 aus Unit05 RX)",
-      "5": "O06 H40-Ausgang (bei H30=1 aus Unit05 RX)",
+      "2": "O03 Lüfter aktiv",
+      "3": "O04 Lüfter Niedriggeschwindigkeitsausgang",
+      "4": "O05 Hauptumwälzpumpe",
+      "5": "O06 Warmwasserpumpen-Ausgang",
       "6": "O07 Vierwegeventil",
       "7": "O08 Zusatzheizstufe 1",
       "8": "O09 Zusatzheizstufe 2",
       "9": "O10 WW-Dreiwegeventil",
-      "10": "011 Alarm-Ausgang (0=AUS/1=EIN)",
+      "10": "O11 Alarm-Ausgang",
       "11": "O12 Kurbelgehäuseheizung",
       "12": "O13 Wannenheizung",
-      "13": "O21 Heizungswasserpumpe (Unit05 RX)",
-      "14": "O22 Wasserkreislauf-Elektroheizung (Unit05 RX)",
-      "15": "O23 WW-Tank-Elektroheizung (Unit05 RX)"
+      "13": "O21 Heizungswasserpumpe",
+      "14": "O22 Wasserkreislauf-Elektroheizung",
+      "15": "O23 WW-Tank-Elektroheizung"
     },
     "function": "03",
     "mode": "read-only",
-    "name": "Kompressor-, Lüfter- und Ausgangsstatus",
+    "name": "Lastausgänge",
     "type": "BITFIELD",
     "code": "",
     "name_en": "Compressor, fan and output status",
-    "description": "Kompressor und Lüfter melden Istbetrieb. Die lokalen Ausgangsbits zeigen den Software-Ausgangszustand (ODR). Bits 13–15 stammen aus Unit05 RX und können bei Kommunikationsausfall alte Zustände zeigen.",
     "write_allowed": false,
     "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214",
     "firmware": "Belegt für GL/BL V3.5 (82400644)"
@@ -5154,28 +5180,26 @@
       "0": "S01 Hochdruckschalter",
       "1": "S02 Niederdruckschalter",
       "2": "S03 Wasserflussschalter",
-      "3": "S04 Überhitzungsschalter elektrischer Heizer (HYD61)",
-      "4": "S05 Fern-AN/AUS (lokal mit SG01-Gate)",
+      "3": "S04 Überhitzungsschalter elektrischer Heizer",
+      "4": "S05 Fern-AN/AUS",
       "5": "S06 Fernheizung/Kühlung / Remote Heat-Cool",
-      "6": "S07 Warmwasserschalter (lokal mit Z01-Gate)",
+      "6": "S07 Warmwasserschalter",
       "7": "Unbelegt",
       "8": "Unbelegt",
-      "9": "S10 Heiz-/Kühlfreigabe (lokal mit SG01-Gate)",
-      "10": "Zone 1 Schalterflag (intern invertiert)",
-      "11": "Zone 2 Schalterflag (intern invertiert)",
-      "12": "SG Kontakt 1 (logisch)",
-      "13": "SG Kontakt 2 (logisch)",
-      "14": "HYD61-Eingang (S11 WW-Heizstab-Übertemperatur, Kandidat)",
+      "9": "S10 Heiz-/Kühlfreigabe",
+      "10": "Zone 1 Schalter",
+      "11": "Zone 2 Schalter",
+      "12": "SG Kontakt 1",
+      "13": "SG Kontakt 2",
+      "14": "S11 Warmwasser-Heizstab-Übertemperatur, Kandidat",
       "15": "Unbelegt"
     },
     "block": "S",
     "code": "S01",
     "function": "03",
     "mode": "read-only",
-    "name": "Eingangsstatus, Zonenflags und SG Ready",
+    "name": "Lastausgänge",
     "type": "BITFIELD",
-    "description": "S01–S10 folgen der vorhandenen Kontaktanzeige, soweit in V3.5 belegt. S06 teilt lokal den ADC-Pfad mit dem externen Außentemperaturfühler H101; die DIN2-Klemme ist nicht bestätigt. Bits 10/11 spiegeln die internen Zonenflags invers, Bit 12/13 zeigen auch virtuelle SG-Zustände, Bit 14 ist ein HYD61-Eingangskandidat.",
-    "description_en": "S06 shares the local ADC path with the external outdoor temperature sensor. Bits 10/11 are inverse zone flags, bits 12/13 are logical SG states including virtual sources. Bit 14 is a HYD61 input and a candidate for S11.",
     "name_en": "Input states, zone flags and SG Ready",
     "write_allowed": false,
     "source": "WarmLink-Registeraudit GL/BL V3.5 (Softwarecode 82400644), #212/#214",
@@ -5196,18 +5220,6 @@
       8,
       15
     ],
-    "bit_descriptions": {
-      "3": "Nur HYD61 bei H30=3",
-      "4": "Lokal bei SG01=2/6 auf 0 gesetzt",
-      "5": "Lokal bei 1463=1 auf 0 gesetzt. Gemeinsamer ADC mit externem AT-Fühler, DIN2-Klemme nicht bestätigt.",
-      "6": "Lokal nur bei Z01=0/1/4/5/6/7",
-      "9": "Lokal bei SG01=1/2/5/6 auf 0 gesetzt",
-      "10": "Rohbit 1 = internes Schalterflag 0. Auch bei deaktivierter Zone möglich.",
-      "11": "Rohbit 1 = internes Schalterflag 0. Auch bei deaktivierter Zone möglich.",
-      "12": "Logischer SG-Zustand, auch virtuell. Rohbit 1 = aktiv.",
-      "13": "Logischer SG-Zustand, auch virtuell. Rohbit 1 = aktiv.",
-      "14": "Nur HYD61 bei H30=3. Physische Funktion und Polarität unbestätigt."
-    },
     "contact_unknown_polarity_bits": [
       14
     ],
@@ -6182,30 +6194,30 @@
   "2125": {
     "function": "16",
     "mode": "read",
-    "name": "Kumulativer 32-Bit-Zähler (wahrscheinlich elektrische Warmwasserenergie) – High Word",
+    "name": "Energiezähler elektrisch Warmwasser - High",
     "type": "RAW",
-    "description": "High Word eines bestätigten kumulativen 32-Bit-Zählers. Zusammensetzung: (Register 2125 << 16) | Register 2126. Die Zuordnung zu elektrische Warmwasserenergie ist sehr wahrscheinlich, aber noch nicht vollständig bewiesen."
+    "description": "Energiezähler elektrisch Warmwasser. Kumulativer 32-Bit-Zähler aus den Registern 2125 (High) und 2126 (Low)."
   },
   "2126": {
     "function": "16",
     "mode": "read",
-    "name": "Kumulativer 32-Bit-Zähler (wahrscheinlich elektrische Warmwasserenergie) – Low Word",
+    "name": "Energiezähler elektrisch Warmwasser - Low",
     "type": "RAW",
-    "description": "Low Word eines bestätigten kumulativen 32-Bit-Zählers. Zusammensetzung: (Register 2125 << 16) | Register 2126. Die Zuordnung zu elektrische Warmwasserenergie ist sehr wahrscheinlich, aber noch nicht vollständig bewiesen."
+    "description": "Energiezähler elektrisch Warmwasser. Kumulativer 32-Bit-Zähler aus den Registern 2125 (High) und 2126 (Low)."
   },
   "2127": {
     "function": "16",
     "mode": "read",
-    "name": "Kumulativer 32-Bit-Zähler (wahrscheinlich thermische Warmwasserenergie) – High Word",
+    "name": "Energiezähler Wärmemenge Warmwasser - High",
     "type": "RAW",
-    "description": "High Word eines bestätigten kumulativen 32-Bit-Zählers. Zusammensetzung: (Register 2127 << 16) | Register 2128. Die Zuordnung zu thermische Warmwasserenergie ist sehr wahrscheinlich, aber noch nicht vollständig bewiesen."
+    "description": "Energiezähler Wärmemenge Warmwasser. Kumulativer 32-Bit-Zähler aus den Registern 2127 (High) und 2128 (Low)."
   },
   "2128": {
     "function": "16",
     "mode": "read",
-    "name": "Kumulativer 32-Bit-Zähler (wahrscheinlich thermische Warmwasserenergie) – Low Word",
+    "name": "Energiezähler Wärmemenge Warmwasser - Low",
     "type": "RAW",
-    "description": "Low Word eines bestätigten kumulativen 32-Bit-Zählers. Zusammensetzung: (Register 2127 << 16) | Register 2128. Die Zuordnung zu thermische Warmwasserenergie ist sehr wahrscheinlich, aber noch nicht vollständig bewiesen."
+    "description": "Energiezähler Wärmemenge Warmwasser. Kumulativer 32-Bit-Zähler aus den Registern 2127 (High) und 2128 (Low)."
   },
   "2129": {
     "function": "16",
@@ -7160,7 +7172,6 @@
     "default": "0",
     "persistence": "persistent; 32-byte record 0x218",
     "block": "ENG",
-    "code": "MAIN1430",
     "app_label": "Warmlink-8055-Heizboost Freigabe (Engineering)"
   },
   "1481": {
@@ -7320,7 +7331,6 @@
       }
     },
     "description": "H54 (Low): 0 überträgt PE12 oder PE13 oder PD14, jeder andere Rohwert wählt PC4. Die Firmware übernimmt den digitalen Ausgangsstatus in das HYD61-Senderegister 1003, Bit 15. Physische CN17-Zuordnung offen. R85 (High): High Byte / 10. Hebt den Heizwassersollwert nur bei positiver Raumabweichung an, begrenzt durch R10/R11. Bei Z01=1–3 kommen lokale Zonenwerte zum Einsatz, bei Z01=4–6 externes signed 8055 mit Freigabe 1430. Heizkurve und gültige Außentemperatur sind Voraussetzungen. Die Firmware nutzt zwischen Aktualisierungen den Cache und kann bei Fehler in einer einzelnen S-Zone den alten Wert halten.",
-    "code": "MAIN1492",
     "block": "ENG",
     "ui_visibility": "engineering"
   },

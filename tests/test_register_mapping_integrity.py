@@ -90,18 +90,18 @@ def test_fw33_confirmed_register_metadata_and_interface_boundary():
     assert sg01_values["3"] == "Klassisch: Modbus 8801 / 4 Zustände"
     assert sg01_values["4"] == "AI Saving / Remote Energy Control"
     assert all(str(value) in sg01_values for value in (5, 6, 7))
-    assert "tatsächlich laufend" in main["2019"]["bit_map"]["0"]
-    assert "Lüfter tatsächlich aktiv" in main["2019"]["bit_map"]["2"]
+    assert main["2019"]["bit_map"]["0"] == "O01 Kompressor läuft"
+    assert main["2019"]["bit_map"]["2"] == "O03 Lüfter aktiv"
     assert main["2057"]["name"] == "T35 / AC Input Current"
     assert main["2071"]["name"] == "Kompressor-Sollfrequenz"
     assert "Parameterblock" in main["2109"]["name"]
     assert main["2109"]["type"] == "BITFIELD"
     assert main["2136"]["type"] == "TEMP1"
     assert main["2137"]["type"] == main["2138"]["type"] == "POWER_KW_X10"
-    assert main["2125"]["name"].endswith("High Word")
-    assert main["2126"]["name"].endswith("Low Word")
-    assert main["2127"]["name"].endswith("High Word")
-    assert main["2128"]["name"].endswith("Low Word")
+    assert main["2125"]["name"] == "Energiezähler elektrisch Warmwasser - High"
+    assert main["2126"]["name"] == "Energiezähler elektrisch Warmwasser - Low"
+    assert main["2127"]["name"] == "Energiezähler Wärmemenge Warmwasser - High"
+    assert main["2128"]["name"] == "Energiezähler Wärmemenge Warmwasser - Low"
     assert main["2178"]["type"] == main["2180"]["type"] == "TEMP1"
     assert main["2179"]["type"] == "DIGI5"
     assert main["2179"]["unit"] == "% rF"
@@ -121,8 +121,7 @@ def test_fw34_external_outdoor_sensor_metadata_and_fallback():
     assert "fällt die Regelung auf T04 zurück" in selector["description"]
     assert main["2033"]["name"] == "optionaler zweiter Außentemperaturfühler"
     assert main["2034"]["bit_map"]["5"] == "S06 Fernheizung/Kühlung / Remote Heat-Cool"
-    assert "teilt lokal den ADC-Pfad" in main["2034"]["description"]
-    assert "DIN2-Klemme ist nicht bestätigt" in main["2034"]["description"]
+    assert main["2034"]["bit_map"]["3"] == "S04 Überhitzungsschalter elektrischer Heizer"
     assert "2033=409,1 ohne bestätigte Einheit" in main["2088"]["description"]
     assert main["2048"]["name"] == "Verwendete Außentemperatur / Outdoor temperature in use"
     assert "including fallback" in main["2048"]["description_en"]

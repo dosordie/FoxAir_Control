@@ -337,6 +337,8 @@ class DecodedFrame:
     crc_ok: bool
     crc_got: int
     crc_calc: int
+    transaction_id: int | None = None
+    request_context: object = None
 
 
 class RegisterMap:

@@ -150,9 +150,9 @@ def test_full_bit_maps_faults_and_status_are_read_only():
     assert "Zonenpumpe 1" in decoded_response(2018, 0x0100).display_value
     assert "O26" in decoded_response(2018, 0x0400).display_value
     assert "HYD61" in decoded_response(2018, 0x0006).display_value
-    assert REGMAP.get(2019).bit_map[3] == "Unbelegt"
+    assert REGMAP.get(2019).bit_map[3] == "O04 Lüfter Niedriggeschwindigkeitsausgang"
     assert REGMAP.get(2019).bit_map[1] == "Reserviert"
-    assert "Unit05 RX" in REGMAP.get(2019).bit_map[15]
+    assert REGMAP.get(2019).bit_map[15] == "O23 WW-Tank-Elektroheizung"
     contacts = decode_contact_bits(0x7400)
     assert contacts[10][3] == "Aus" and contacts[11][3] == "Ein"
     assert contacts[12][3] == contacts[13][3] == "Ein"

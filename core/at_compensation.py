@@ -69,3 +69,15 @@ def calculate_seven_point_target(
             value = left_value + fraction * (right_value - left_value)
             break
     return max(float(minimum), min(float(maximum), value))
+
+
+# WarmLink reports the 0 °C point separately. The CP2 wire positions are
+# independent of the six locally known MAIN words.
+AT_ZONE2_CLOUD_POINTS = (
+    "CP2-1", "CP2-2", "CP2-3", "Zone 2 Curve Offset", "CP2-5", "CP2-6", "CP2-7",
+)
+AT_ZONE2_CLOUD_CODES = ("Z17", "Zone 2 Water Target", "Zone 2 Cure Slope", *AT_ZONE2_CLOUD_POINTS)
+AT_ZONE2_READ_BLOCKS = ((1076, 2), (1381, 6))
+AT_ZONE2_LIVE_REGISTERS = frozenset(
+    register for start, quantity in AT_ZONE2_READ_BLOCKS for register in range(start, start + quantity)
+)
