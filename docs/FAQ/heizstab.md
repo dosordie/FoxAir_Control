@@ -48,6 +48,8 @@ Bei sehr niedrigen Außentemperaturen kann die Steuerung die Zusatzheizung auch 
 
 ---
 
+**Warmwasser-Heizstabsperre A47:** In V3.5 sperrt das High-Byte von Register 1486 die gewöhnlichen Warmwasser-Heizstabpfade, auch deren Desinfektionsbeitrag. Werkstest und Engineering haben Sonderpfade; A47 ersetzt keine elektrische Sicherheitsabschaltung. Nicht mit der Heizungs-Zusatzheizung verwechseln.
+
 ## Technischer Teil: Regelung und Zusammenhänge (Firmware V3.5)
 
 Die folgenden Einstellungen und Zusammenhänge beschreiben die **Heizstabregelung der Firmware V3.5**.

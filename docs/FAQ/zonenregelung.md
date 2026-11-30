@@ -89,6 +89,17 @@ Dafür muss die passende Zone über **Z01** aktiviert sein und weiterhin eine W�
 
 **Hinweis:** Dieses Verhalten wurde in der Mainboard-Firmware **V3.5** nachvollzogen, aber noch nicht für jede Anlagenkonfiguration praktisch getestet.
 
+### Zusätzliche Einstellungen (V3.5)
+
+- **Z22 / 1466:** Mindest-Puffertemperatur für den Zonenpumpenbetrieb bei H25 = 2. Die Sperre berücksichtigt zusätzlich den Referenzsollwert und die Heizdifferenz; die Freigabe hat eine eigene Hysterese. Werkseinstellung 30 °C.
+- **Z23 / Z24 (1467, Low-/High-Byte):** Automatik (0), manuell EIN (1), manuell AUS (2) für die jeweilige freigegebene Zone. Sonderanforderungen und Werkstest können Vorrang haben; nicht als Sicherheitsschalter verwenden.
+- **Z25 (1481, High-Byte):** Unterdrückt bei effektiv ausgeschaltetem Gerät die qualifizierte Zonenanforderung, nicht pauschal alle Pumpen- oder Schutzfunktionen.
+- **R85 (1492, High-Byte):** Faktor für positive Raumtemperaturabweichung; kann bei aktiver Heizkurve den Heizwassersollwert anheben. Bei S-Zonen kommen lokale Raumwerte, bei T-Zonen ein externer Abweichungswert (8055, Freigabe 1430) zum Einsatz.
+
+### Eigene Heizkurve für Zone 2
+
+Z17 (1077) wählt festen Sollwert (0), lineare Kurve (1) oder 7-Punkt-Kurve (2). Die sieben Sollwerte liegen bei −20/−10/−5/0/+5/+10/+20 °C in 1381/1382/1383/1079/1384/1385/1386 (signed, 0,1 °C). FoxAir Control bietet hierfür einen eigenen grafischen Reiter; 2165 zeigt den berechneten Sollwert. Die Grenzen R10 und Z15 gelten weiterhin.
+
 ## Wichtige Zonenparameter
 
 | Parameter / Modbus | Bedeutung |
@@ -129,6 +140,8 @@ Die Mischer-Laufzeiten und Reglerparameter müssen zum vorhandenen Antrieb passe
 | **2019 Bit 0** | Kompressor läuft / steht |
 | **2019 Bit 4** | Hauptumwälzpumpe / RO04 |
 | **2052 (T07)** | Puffertanktemperatur |
+
+FoxAir Control berücksichtigt bei den Diagnosewerten 2160–2162 die verfügbare Anlagenkonfiguration und Sensorfehler. Ein mehrdeutiger Nullwert kann als „nicht verfügbar“ erscheinen; der Rohwert bleibt erhalten.
 
 Temperaturen sind im Modbus mit **0,1 °C pro Rohwert** skaliert. Diese **Statusregister sind zum Lesen** gedacht: Das direkte Schreiben einer vorgegebenen Raumtemperatur auf **2160/2162** ist nicht als unterstützter Weg bestätigt.
 

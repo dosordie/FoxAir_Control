@@ -86,6 +86,17 @@ Diese Begriffe werden oft miteinander verwechselt:
 
 Ein TCP-Port bedeutet also nicht automatisch, dass die Wärmepumpe selbst eine normale Modbus-TCP-Schnittstelle besitzt. Häufig werden die seriellen Daten lediglich über das Netzwerk weitergeleitet.
 
+### Gateway-Modus richtig auswählen
+
+| Gateway | Einstellung in FoxAir Control (Modbus Standard) |
+| --- | --- |
+| Transparentes RS485-Gateway / ser2net (RTU over TCP) | Modbus TCP deaktivieren; Port des Gateways verwenden |
+| Modbus-TCP-zu-RTU-Gateway (MBAP) | Modbus TCP aktivieren; Standardport 502 |
+
+Die Unit-ID bleibt beim externen GL9-Benutzerbus üblicherweise 1. Das LTE-Verbindungsprofil wird separat gespeichert; automatische LTE-Abfragen verwenden die Mainboard-Adresse 0x63. Ein aktivierter Auto-Poll sendet auf dem gewählten Bus eigene Abfragen und ist kein passiver Mitschnitt. Bei gemeinsam genutzten Display-/LTE-Bussen ist besondere Vorsicht geboten.
+
+Details: [Modbus und LAN-Gateways](modbus.md).
+
 ## Wie gehe ich beim ersten Verbindungsversuch vor?
 
 1. In FoxAir Control die **passende Kommunikationsart** auswählen.

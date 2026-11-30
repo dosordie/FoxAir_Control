@@ -91,6 +91,10 @@ Mehr dazu: [Wasserdurchfluss und Pumpenbetriebsarten](wasserdurchfluss_pumpe.md)
 | **F151 – Kommunikationsfehler Komp.-Treiber / PCB; außerdem Kommunikationsfehler Display / PCB** | F151 betrifft die Verbindung zur Verdichtersteuerung. Für das Display gibt es eine eigene Kommunikationsfehlermeldung. Der Text allein zeigt nicht zwingend, welches Bauteil die Ursache ist. | Bei wiederkehrender Meldung Verbindungen und Steuerung fachlich prüfen lassen. |
 | **E19 – Primäre Frostschutzstörung / E29 – Sekundäre Frostschutzstörung** | Zwei getrennt angezeigte Frostschutzstufen. Die jeweilige Wirkung hängt vom Betriebszustand ab. | Temperaturen und Wasserumwälzung prüfen. [Mehr zum Frostschutz](abtauen_frostschutz.md). |
 
+### Taupunktdiagnose (V3.5)
+
+Im Fehlerregister ERR04 (2088) wurden Bit 5 (0x0020, DP3-Differenzstopp) und Bit 6 (0x0040, Taupunktsensorfehler) ergänzt. Dies sind interne Bit-Zuordnungen, keine bestätigten wörtlichen Displaytexte oder neuen Display-Fehlercodes. Bei entsprechend konfigurierten Anlagen Sensorwerte, Feuchte und Taupunkt prüfen. Die Taupunktfunktion setzt geeignete Hardware voraus; nicht auf Verdacht aktivieren.
+
 ## Was tun, wenn ein Fehler angezeigt wird?
 
 1. **Fehlercode, Uhrzeit und Betriebsart notieren**, möglichst auch den genauen Text auf dem Display.

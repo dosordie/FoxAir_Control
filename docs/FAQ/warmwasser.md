@@ -49,6 +49,8 @@ Im Forum werden dafür unter anderem 230-V-Ventile eingesetzt. Entscheidend ist,
 
 Beim Anschluss unbedingt den Schaltplan der konkreten Geräteversion beachten – insbesondere bevor 230 V auf einen Ausgang oder Ventilantrieb gelegt werden.
 
+**P17 / 1476 (V3.5):** Wartezeit von 5–60 Sekunden für eine stabile Stellung des elektrischen Umschaltventilausgangs vor dem Einschaltpfad der Pumpe. Der Standardwert beträgt 5 Sekunden. Die separate Verdichter-Stoppsequenz bleibt bestehen.
+
 ## Was passiert bei Warmwasseranforderung?
 
 Vereinfacht läuft der Vorgang so ab:
@@ -81,6 +83,12 @@ In den Service-/Factory-Einstellungen der FoxAir existieren auch Einstellungen f
 Im Forum wird diese Funktion genutzt, die genaue sinnvolle Temperatur und Häufigkeit hängt aber von Speicherart, Trinkwassersystem und Anlagenkonzept ab.
 
 Die FoxAir GL9 besitzt in der üblichen Ausführung **keinen integrierten elektrischen Heizstab**, der unabhängig vom Kältekreis beliebig hohe Warmwassertemperaturen garantiert. Bei Anlagen, die regelmäßig sehr hohe Temperaturen benötigen, muss deshalb das Gesamtsystem entsprechend geplant sein.
+
+### Weitere Warmwasser-Einstellungen (V3.5)
+
+- **G06 / 1429:** Erlaubt eine geplante Desinfektion auch bei ausgeschaltetem Gerät. G05 bleibt die übergeordnete Freigabe; der Zeitplan bestimmt den Start.
+- **A47 (1486, High-Byte):** Sperrt die gewöhnlichen Warmwasser-Heizstabpfade einschließlich des Desinfektionsbeitrags. Sonderpfade bleiben davon unberührt. Keine Sicherheitsabschaltung.
+- **P18 (1481, Low-Byte):** Zirkulationspumpe im Zeitfenster durchgehend (0) oder im Intervallbetrieb (1; P03 Laufzeit, P02 Pause). Voraussetzung ist unter anderem H40 = 1 und ein eingeschaltetes Gerät. FoxAir Control kann drei Zirkulations-Zeitfenster lokal bearbeiten; die RTC-Tagesnummern sind noch nicht abschließend Kalendernamen zugeordnet.
 
 ## Wenn Warmwasser nicht funktioniert
 
