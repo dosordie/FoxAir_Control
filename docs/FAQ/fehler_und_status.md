@@ -52,13 +52,15 @@ Damit lassen sich zusätzlich unter anderem anzeigen:
 - Wasserdurchfluss
 - Pumpenstatus
 - Fehlerregister und einzelne Fehlerbits
-- Rohwerte noch nicht vollständig erforschter Fehler
+- zusätzliche Angaben zur Fehlersuche
 
-Viele Fehler der FoxAir liegen intern nicht als einzelner Fehlercode vor, sondern als Bit in einem Fehlerregister.
-
-FoxAir Control decodiert bekannte Fehlerbits automatisch in Klartext. Bei noch unbekannten Bits bleibt der Rohwert sichtbar, was bei der weiteren Analyse hilfreich ist.
+FoxAir Control zeigt bekannte Fehler in Klartext an. Bei manchen Fehlern können zusätzliche Angaben helfen, die Ursache einzugrenzen.
 
 [FoxAir Control auf GitHub](https://github.com/dosordie/FoxAir_Control)
+
+## Was bedeutet eine Fehlermeldung?
+
+Die wichtigsten FoxAir-Fehlercodes, ihre Bedeutung und die ersten Prüfschritte findest du in der zentralen [Fehlermeldungsübersicht](fehlermeldungen.md). Dort sind auch die Durchflussfehler **E030, E032 und E035** mit ihren Unterschieden und dem Verhalten beim Wiederanlauf erklärt.
 
 ## Bei einer Fehleranfrage hilfreich
 

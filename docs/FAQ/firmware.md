@@ -47,7 +47,7 @@ Die Bezeichnung **AI** sollte technisch mit Vorsicht verwendet werden: Eine Clou
 > **BlueLine / GreenLine:** Die Bezeichnungen BL und GL bedeuten hier keine getrennten Firmwarezweige. Bei Geräten mit Mainboard-Softwarecode **`82400644`** wird dieselbe Mainboard-Firmwarelinie verwendet. Die vorliegende V3.5 aus einer BlueLine ist deshalb auch für entsprechende GreenLine-/GL-Geräte dieser `82400644`-Familie kompatibel – und umgekehrt. Bei einem unbekannten Modell sollte der Mainboard-Softwarecode vor einem Update trotzdem geprüft werden.
 >
 
-Eine ausführlichere technische Übersicht gibt es hier:
+Die bekannten Firmwareversionen und ihre Unterschiede sind hier verständlich zusammengefasst:
 
 [FoxAir / PHNIX Firmware-Übersicht](../firmware_overview.md)
 
@@ -172,7 +172,9 @@ Für Mainboard-Updates gibt es den **FoxAir Updater**:
 
 [FoxAir Updater auf GitHub](https://github.com/dosordie/FoxAir_updater)
 
-Unter Windows ist die grafische Version der empfohlene Weg. Die vollständige Schritt-für-Schritt-Anleitung steht hier:
+Unter Windows ist die grafische Version der empfohlene Weg. Sie benötigt **mindestens Windows 10**; Windows 7 und Windows 8/8.1 werden nicht unterstützt. Alternativ kann der [Updater unter Linux / Raspberry Pi](https://github.com/dosordie/FoxAir_updater/blob/main/docs/HowTo/PHNIX_UPDATER_ENDANWENDER.md#linux--raspberry-pi) verwendet werden.
+
+Die vollständige Schritt-für-Schritt-Anleitung für Windows steht hier:
 
 [Mainboard-Firmwareupdate mit dem FoxAir Updater unter Windows](https://github.com/dosordie/FoxAir_updater/blob/main/docs/HowTo/firmware_update_windows.md)
 

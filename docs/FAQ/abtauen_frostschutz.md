@@ -36,6 +36,12 @@ Dafür existieren zahlreiche Parameter aus der **D-Gruppe**, unter anderem für:
 
 Diese Werte sollten nicht ohne konkreten Grund verändert werden. Eine Änderung kann dazu führen, dass zu früh, zu spät oder unnötig lange abgetaut wird.
 
+## Durchflussfehler beim Abtauen
+
+Beim Abtauen muss genügend warmes Heizwasser durch die Wärmepumpe fließen. Ist das nicht der Fall, kann beispielsweise **E030** erscheinen. Daneben gibt es den Durchflussschalterfehler **E032** und die Durchflussüberwachung **E035**.
+
+Die Unterschiede, Schutzreaktionen und Prüfschritte sind in der zentralen [Fehlermeldungsübersicht](fehlermeldungen.md#die-durchflussfehler-im-detail) erklärt.
+
 ## Eis am Verdampfer
 
 Eine gleichmäßige Reif- oder Eisschicht vor dem Abtauvorgang ist bei kalter, feuchter Witterung normal.
