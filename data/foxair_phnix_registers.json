@@ -2859,8 +2859,13 @@
     "function": "03/16",
     "last_review": "XLS ",
     "mode": "r/w",
-    "name": "Frequenzregelungsmodus",
-    "type": "DIGI1"
+    "name": "Kompressor-Frequenzprofil",
+    "type": "DIGI1",
+    "default": "1",
+    "description": "Auswahl eines internen Kompressor-Frequenzprofils für den ERP-Testbetrieb (H34). Die Firmware verwendet abhängig von C06, der ERP-Testbedingung und der Temperaturklasse tabellarisch hinterlegte Kompressorfrequenzen. Im regulären Heizbetrieb ist bislang kein direkter Einfluss nachgewiesen. Werkseinstellung beibehalten.",
+    "knowledge": "V3.5: H34 liegt in Register 1020. Eine manuell vorgegebene Kompressorfrequenz über C01 (1218) hat in diesem Regelpfad Vorrang. C06 = 0 wählt die Basistabelle und wird in einer separaten Parameterprüfung besonders behandelt. Laut Registerdokumentation beträgt der Standardwert 1. Der dokumentierte Wertebereich 0–120 ist durch die Firmware-Auswertung bisher unbestätigt. C06 liegt als int16 ohne Skalierung (Faktor 1) und ohne Einheit im RAM bei 0x20016B3A. Die Frequenztabelle bei 0x20000054 belegt 80 Byte pro Profil und 40 Byte pro ERP-Testvariante und enthält fünf Temperaturklassen. Belegstellen: 0x08069CFC (Import), 0x0806B234 (Export), 0x08075712 (Prüfung), 0x08075758 und 0x08075794 (Profilauswahl), 0x08076AAE (Prüfung auf 0).",
+    "audit_description": true,
+    "source": "Mainboard-Firmware V3.5, Disassembly-Auswertung"
   },
   "1224": {
     "app_current_video_value": "27 Hz",

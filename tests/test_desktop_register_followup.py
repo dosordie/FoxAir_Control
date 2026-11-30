@@ -86,10 +86,13 @@ def test_followup_tabs_and_separate_tcp_profile(window):
         dialog.close()
 
 
-@pytest.mark.parametrize("transport", ("tcp", "modbus_tcp"))
-def test_standard_status_poll_reads_two_blocks_per_cycle(window, transport):
-    window._set_backend_settings("standard_modbus", transport, "gateway", 1502, 7, False)
-    window.apply_communication_settings("standard_modbus", save=False)
+@pytest.mark.parametrize(("backend", "transport"), (
+    ("standard_modbus", "tcp"), ("standard_modbus", "modbus_tcp"),
+    ("display_modbus", "tcp"),
+))
+def test_status_poll_reads_two_blocks_per_cycle(window, backend, transport):
+    window._set_backend_settings(backend, transport, "gateway", 1502, 7, False)
+    window.apply_communication_settings(backend, save=False)
     window.worker.transport = transport
     window.worker.modbus_tcp = ModbusTcpSession() if transport == "modbus_tcp" else None
     window.settings.update(auto_poll_live_values=True, live_poll_interval_s=17)
@@ -108,13 +111,13 @@ def test_standard_status_poll_reads_two_blocks_per_cycle(window, transport):
         [parsed] = find_frames(bytearray(rtu + crc_bytes_le(rtu)))
         frame = decode_frame(parsed, window.regmap)
     window.on_frame_decoded(frame)
-    assert window.standard_poll_next.isActive()
-    window.standard_poll_next.stop()
-    window._standard_poll_read_next()
+    assert window.live_poll_next.isActive()
+    window.live_poll_next.stop()
+    window._live_poll_read_next()
     assert [(r["addr"], r["quantity"], r["slave_addr"]) for r in window.pending_read_requests] == [(2091, 90, 7)]
     window.settings["auto_poll_live_values"] = False
     window._apply_live_poll_timer_state()
-    assert not window.live_poll_timer.isActive() and not window.standard_poll_next.isActive()
+    assert not window.live_poll_timer.isActive() and not window.live_poll_next.isActive()
 
 
 def test_legacy_lte_profile_survives_save_and_connects_over_rtu(window):
@@ -128,7 +131,8 @@ def test_legacy_lte_profile_survives_save_and_connects_over_rtu(window):
         host, port = server.getsockname()
         with open(window.settings_path, "w", encoding="utf-8") as settings_file:
             json.dump({"backend": "warmlink_raw", "host": host, "port": port, "transport": "tcp",
-                       "unit_id": 1, "backend_settings": {"standard_modbus": {"transport": "modbus_tcp"}}}, settings_file)
+                       "unit_id": 1, "auto_poll_live_values": True,
+                       "backend_settings": {"standard_modbus": {"transport": "modbus_tcp"}}}, settings_file)
         window.settings = window._load_settings()
         window.apply_communication_settings("warmlink_raw", save=False)
         window._save_settings(sync_main_fields=False)
@@ -146,6 +150,9 @@ def test_legacy_lte_profile_survives_save_and_connects_over_rtu(window):
                 reply = bytes((0x63, 3, 180)) + bytes(180)
                 incoming.sendall(reply + crc_bytes_le(reply))
                 wait_for(lambda: 2001 in window.latest_regs)
+                wait_for(lambda: bool(window.warmlink_read_scheduler.active)
+                         and window.warmlink_read_scheduler.active["addr"] == 2091)
+                assert incoming.recv(8, socket.MSG_WAITALL) == build_read_frame(2091, 90, slave_addr=0x63)
         finally:
             window.disconnect_from_device()
             wait_for(lambda: window.thread is None)

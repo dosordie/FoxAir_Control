@@ -115,10 +115,11 @@ RS485-Bus stören. Für dauerhaften gleichzeitigen Betrieb sind dokumentierte
 Mehrmaster- oder Caching-Funktionen des Gateways relevant.
 [Issue #211](https://github.com/dosordie/FoxAir_Control/issues/211) · [Waveshare](https://www.waveshare.com/wiki/RS485_TO_ETH_(C)) · [Home Assistant](https://www.home-assistant.io/integrations/modbus)
 
-Unter **Programm-Einstellungen → Verbindung → Auto-Poll** lässt sich die
+Unter **Programm-Einstellungen → Allgemein → Auto-Poll** lässt sich die
 zyklische Abfrage einschalten und das Intervall von 5 bis 3600 Sekunden
-einstellen. Standard-Modbus fragt je Zyklus zuerst 2001–2090 und nach der
-Antwort oder dem Timeout 2091–2180 ab. Das gilt für RTU und natives Modbus TCP. Während eines
+einstellen. Der aktive Bus fragt je Zyklus zuerst 2001–2090 und nach der
+Antwort oder dem Timeout 2091–2180 ab. Das gilt für Standard-Modbus (RTU und
+natives Modbus TCP), Warmlink LTE und Display-Modbus. Während eines
 Init-Laufs oder einer offenen Abfrage mit 90 Registern wartet der Poller.
 
 **Modbus Warmlink LTE** verwendet sein eigenes Verbindungsprofil. Alte

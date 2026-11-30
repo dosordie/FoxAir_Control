@@ -3723,7 +3723,7 @@ class CommunicationSettingsDialog(QDialog):
 
         self.live_poll_cb = QCheckBox("Statusregister zyklisch lesen")
         self.live_poll_cb.setChecked(bool(main_window.settings.get("auto_poll_live_values", False)))
-        self.live_poll_cb.setToolTip("Standard-Modbus liest pro Intervall je 90 Register ab 2001 und 2091 nacheinander.")
+        self.live_poll_cb.setToolTip("Der aktive Bus liest pro Intervall je 90 Register ab 2001 und 2091 nacheinander.")
         self.live_poll_interval_spin = QSpinBox()
         self.live_poll_interval_spin.setRange(5, 3600)
         self.live_poll_interval_spin.setValue(int(main_window.settings.get("live_poll_interval_s", 30)))
@@ -3736,7 +3736,7 @@ class CommunicationSettingsDialog(QDialog):
         live_poll_layout.addWidget(self.live_poll_cb)
         live_poll_layout.addWidget(self.live_poll_interval_spin)
         live_poll_layout.addStretch(1)
-        connection_form.addRow("Auto-Poll:", live_poll_row)
+        general_form.addRow("Auto-Poll:", live_poll_row)
 
         self.tab_auto_poll_cb = QCheckBox("Parameterblock im Einstellfenster zyklisch lesen")
         self.tab_auto_poll_cb.setChecked(bool(main_window.settings.get("tab_auto_poll", False)))
@@ -5592,10 +5592,9 @@ class MainWindow(QMainWindow):
         self.init_read_timer = None
         self.live_poll_timer = QTimer(self)
         self.live_poll_timer.timeout.connect(self._live_poll_tick)
-        self.standard_poll_next = QTimer(self)
-        self.standard_poll_next.setSingleShot(True)
-        self.standard_poll_next.timeout.connect(self._standard_poll_read_next)
-        self.live_poll_step = 0
+        self.live_poll_next = QTimer(self)
+        self.live_poll_next.setSingleShot(True)
+        self.live_poll_next.timeout.connect(self._live_poll_read_next)
         self._apply_live_poll_timer_state()
         self._log(f"Register-Mapping: {self.regmap_path} ({len(self.regmap)} Einträge)")
         if os.path.exists(self.display_regmap_path):
@@ -6533,8 +6532,7 @@ class MainWindow(QMainWindow):
             self._log(f"Livewerte-Auto-Poll aktiv: alle {interval_s} s (Registerblöcke 2001/2091)")
         else:
             self.live_poll_timer.stop()
-            self.standard_poll_next.stop()
-            self.live_poll_step = 0
+            self.live_poll_next.stop()
 
     def _live_poll_tick(self):
         if not self.connected or not self.worker:
@@ -6543,37 +6541,27 @@ class MainWindow(QMainWindow):
             return
         if self._is_firmware_capture_mode():
             return
-        backend = self.current_backend_key()
-        if backend == "standard_modbus":
-            if not self.standard_poll_next.isActive():
-                self._standard_poll_read(2001, "Auto-Poll Start")
-            return
-        slave_addr = DEFAULT_BUS_ADDR
-        if backend != "warmlink_raw":
+        if not self.live_poll_next.isActive():
+            self._live_poll_read(2001, "Auto-Poll Start")
+
+    def _live_poll_read(self, address, label):
+        requested_unit = DEFAULT_BUS_ADDR
+        if self.current_backend_key() == "display_modbus":
             try:
-                slave_addr = self._parse_int_text(self.write_bus_edit.text())
+                requested_unit = self._parse_int_text(self.write_bus_edit.text())
             except (TypeError, ValueError):
                 pass
-        blocks = [(2001, 90, "Livewerte 2001/0x07D1"), (2091, 90, "Livewerte 2091/0x082B")]
-        addr, qty, label = blocks[int(getattr(self, "live_poll_step", 0)) % len(blocks)]
-        self.live_poll_step += 1
-        self.send_read_request(addr, qty, slave_addr=slave_addr, label=f"Auto-Poll {label}")
-
-    def _standard_poll_read(self, address, label):
-        unit = self.current_unit_id()
-        # Both RTU replies have the same length and carry no start address.
-        # Keep a single block pending and give manual/CSV/init reads priority.
-        if self.init_read_active or any(r["slave_addr"] == unit and r["quantity"] == 90
+        wire_unit = self._wire_slave_addr(requested_unit)
+        # An RTU response carries neither a start address nor a transaction ID.
+        if self.init_read_active or any(r["slave_addr"] == wire_unit and r["quantity"] == 90
                                         for r in self.pending_read_requests):
             return
-        self.send_read_request(address, 90, slave_addr=unit, label=label)
+        self.send_read_request(address, 90, slave_addr=requested_unit, label=label)
 
-    def _standard_poll_read_next(self):
+    def _live_poll_read_next(self):
         if (self.live_poll_timer.isActive() and self.connected and self.worker
-                and self.current_backend_key() == "standard_modbus"):
-            self._standard_poll_read(2091, "Auto-Poll Status")
-
-
+                and not self._is_firmware_capture_mode()):
+            self._live_poll_read(2091, "Auto-Poll Status")
 
     def _display_parts_for_register(self, reg_no: int, fallback_name: str = "") -> tuple[str, str, str]:
         data = getattr(self, "register_defs", {}).get(str(int(reg_no)), {})
@@ -7672,8 +7660,7 @@ class MainWindow(QMainWindow):
         self._update_init_read_button_state()
         if hasattr(self, "live_poll_timer"):
             self._apply_live_poll_timer_state()
-        if self.current_backend_key() == "standard_modbus":
-            self.remove_pending_read_requests_by_label({"Auto-Poll Start", "Auto-Poll Status"})
+        self.remove_pending_read_requests_by_label({"Auto-Poll Start", "Auto-Poll Status"})
         self._stop_warmlink_capture("gestoppt")
         controller = getattr(self, "csv_logger_controller", None)
         if controller is not None:
@@ -9920,7 +9907,7 @@ class MainWindow(QMainWindow):
             )
             req_label = str(req.get("label", ""))
             if req_label == "Auto-Poll Start" and self.live_poll_timer.isActive():
-                self.standard_poll_next.start(250)
+                self.live_poll_next.start(250)
             if req_label.startswith("manuelles Popup") and self.manual_register_dialog is not None and self.manual_register_dialog.isVisible():
                 try:
                     self.manual_register_dialog.show_read_timeout(addr, qty)
@@ -10061,7 +10048,7 @@ class MainWindow(QMainWindow):
             self._check_endblock_signature(frame, start_addr)
             self.pending_read_requests.remove(req)
             if req_label == "Auto-Poll Start" and self.live_poll_timer.isActive():
-                self.standard_poll_next.start(250)
+                self.live_poll_next.start(250)
             if packed_write := req.get("packed_write"):
                 position, byte, expected_context, report = packed_write
                 requested_slave = req["requested_slave_addr"]

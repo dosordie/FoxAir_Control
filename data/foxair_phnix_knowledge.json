@@ -1609,8 +1609,7 @@
     }
   },
   "1223": {
-    "default": "1",
-    "description": "0 bis 120; in der Warmlink-App-Ansicht dieses Videos nicht sichtbar."
+    "default": "1"
   },
   "1224": {
     "description": "0 bis 120 Hz",
