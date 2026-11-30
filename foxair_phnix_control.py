@@ -1049,7 +1049,7 @@ class OnOffTimerEditorDialog(TargetedCloudDialogMixin, QDialog):
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        hint = QLabel("WP Ein/Aus Timer: 6 Timer mit Start/Stop, Aktiv und Tagen Mo-So. Silentmodus Timer ist als eigene Registerkarte enthalten.")
+        hint = QLabel("WP Ein/Aus: 6 Timer mit Start/Stop, Aktiv und Tagen Mo-So. Dazu Silentmodus und 3 lokale Zirkulationszeitfenster.")
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
