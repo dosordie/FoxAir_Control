@@ -1059,7 +1059,7 @@ WARMLINK_CLOUD_CODE_HINTS: dict[str, dict[str, object]] = {'1206': {'allow_code_
          'confidence': 'confirmed',
          'local_code': 'D17',
          'modbus_register': 1122,
-         'name': 'D17 / Fan Coil Parameter',
+         'name': 'Verdampfertemperatur für das Abtauende',
          'note': 'Auto-confirmed by mapping export: cloud_code == local_code and value diff=0; Confirmed by static '
                  'cleanup: cloud_code == local register code',
          'rangeEnd': '45',
@@ -1070,7 +1070,7 @@ WARMLINK_CLOUD_CODE_HINTS: dict[str, dict[str, object]] = {'1206': {'allow_code_
          'confidence': 'confirmed',
          'local_code': 'D18',
          'modbus_register': 1123,
-         'name': 'D18 / Fan Coil Parameter',
+         'name': 'Verteilertemperatur für das Abtauende',
          'note': 'Auto-confirmed by mapping export: cloud_code == local_code and value diff=0; Confirmed by static '
                  'cleanup: cloud_code == local register code',
          'rangeEnd': '45',

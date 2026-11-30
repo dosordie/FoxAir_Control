@@ -206,6 +206,13 @@ def test_audit_compares_explicit_metadata_without_filling_missing_fields():
     assert dp5["dataType"] == "match" and dp5["unit"] == "differs"
 
 
-def test_german_defrost_end_names_are_used_by_desktop_and_its_cloud_dialog():
-    assert DEFS["1122"]["name"] == code_display_name("D17") == "Verdampfertemperatur für das Abtauende"
-    assert DEFS["1123"]["name"] == code_display_name("D18") == "Verteilertemperatur für das Abtauende"
+@pytest.mark.parametrize(("code", "register", "name"), [
+    ("D17", 1122, "Verdampfertemperatur für das Abtauende"),
+    ("D18", 1123, "Verteilertemperatur für das Abtauende"),
+])
+def test_german_defrost_end_names_match_on_local_and_cloud_only_rows(application, code, register, name):
+    assert DEFS[str(register)]["name"] == code_display_name(code) == name
+    window = CloudWindow()
+    window.apply_cloud_rows_to_main([cloud_row("10", code)])
+    assert window.latest_regs[register].name == name
+    window.deleteLater()
