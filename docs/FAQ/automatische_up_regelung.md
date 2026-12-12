@@ -48,6 +48,38 @@ Neben der Startphase gibt es mehrere Situationen, in denen die FoxAir die automa
 
 Die Tabelle beschreibt die wichtigsten bekannten Ursachen bei aktivem Pumpenbetrieb. Die Firmware besitzt weitere interne Freigabebedingungen.
 
+### Welche Schutzbegrenzungen führen zu 100 % Pumpenleistung?
+
+Drei Schutzfunktionen können die normale Pumpenregelung übersteuern:
+
+| Schutzfunktion | Was wird überwacht? | Anzeige in Register 2139 |
+| --- | --- | --- |
+| **Zu große Wasserspreizung (A24)** | Temperaturunterschied zwischen Vor- und Rücklauf | Bit 1 |
+| **Niederdruckbegrenzung (A38)** | Druck im Kältekreislauf auf der Niederdruckseite | Bit 4 |
+| **Heißgastemperaturbegrenzung** | Temperatur des Kältemittels am Verdichteraustritt (T12) | Bit 6 |
+
+Bei diesen Schutzfunktionen ist für die V3.3 die Anforderung von 100 % Pumpenleistung nachgewiesen. Nicht jede andere Frequenzbegrenzung führt automatisch zu voller Pumpenleistung. Die Schutzfunktionen sind in FoxAir Control über den Status **2139** erkennbar, auch wenn die Wärmepumpe noch keine Störung meldet.
+
+#### Ab wann ist die Wasserspreizung zu groß?
+
+Für den Schutz ist **A24 (Register 1044)** entscheidend. Dieser Wert ist nicht mit der gewünschten Spreizung **P11** zu verwechseln.
+
+Die untersuchte V3.5 reagiert in dem betreffenden Schutzregler bereits **unterhalb des eingestellten A24-Werts**:
+
+| Schutzschwelle | Beispiel bei A24 = 10 K |
+| --- | --- |
+| Spreizung größer als A24 minus 5 K: erste Schutzstufe | **über 5 K** |
+| Spreizung größer als A24 minus 3 K: zweite Schutzstufe | **über 7 K** |
+| Spreizung höchstens A24 minus 6 K: Schutz wird zurückgenommen | **4 K oder weniger** |
+
+**Beispiel:** Bei 35 °C Rücklauf und 41 °C Vorlauf beträgt die Spreizung 6 K. Steht A24 auf 10 K, kann damit bereits die erste Schutzstufe aktiv sein. Die Steuerung muss nicht erst warten, bis die Spreizung 10 K erreicht.
+
+Die unterschiedlichen Ein- und Ausschaltschwellen verhindern, dass der Schutz bei kleinen Temperaturschwankungen ständig ein- und ausschaltet. Die Werte gelten bei gültigen Wasserfühlern und aktivem Schutzregler im untersuchten V3.5-Code. A24 = 10 K ist ein Rechenbeispiel, keine allgemeine Werkseinstellung für alle Modelle. Die einzelnen Pumpen-Freigaben sind für V3.5 noch nicht vollständig gegengeprüft.
+
+Bei häufig aktivem Spreizungsschutz zuerst den tatsächlichen Wasserdurchfluss prüfen, beispielsweise auf geschlossene Ventile, einen zugesetzten Schmutzfänger oder Luft im Heizkreis. **A24 nicht einfach erhöhen, um die Schutzfunktion zu umgehen.**
+
+Mehr dazu: [Schutzbedingte Frequenzbegrenzungen](auslauftemperatur_kompressorfrequenz.md).
+
 ### Was passiert nach dem Abtauen oder der Warmwasserbereitung?
 
 Viele der oben genannten Sonder- und Schutzfunktionen setzen nicht nur die Pumpenvorgabe auf 100 %, sondern **setzen gleichzeitig die bereits erreichte Freigabe der Pumpenautomatik zurück**.
@@ -59,8 +91,6 @@ Das bedeutet: Auch wenn die Wärmepumpe wieder normal heizt, muss sie die etwa *
 Die Wärmepumpe benötigt plausible Werte der beiden Wasserfühler **T01 (Einlass)** und **T02 (Auslass)**. Erkennt die Steuerung einen Fehler an einem dieser beiden Temperaturkanäle, sperrt sie die automatische Pumpenabsenkung. Beide Temperaturen sollten in FoxAir Control plausibel angezeigt werden.
 
 Bei vielen FoxAir-Geräten wird der Wasserdurchfluss aus der **PWM-Rückmeldung der Pumpe** berechnet. Deshalb kann Wasser fließen, obwohl die Wärmepumpe keinen gültigen Durchfluss erkennt. Mögliche Ursachen sind ein falsch eingestellter H31, eine fehlende oder unplausible Pumpenrückmeldung oder eine Störung der Pumpe.
-
-In der untersuchten V3.3 wird beispielsweise eine PWM-Rückmeldung von **85 % oder mehr** nicht mehr für die lokale Durchflussberechnung verwendet. Diese Rückmeldung ist **nicht** mit der angeforderten Pumpenleistung zu verwechseln.
 
 Mehr dazu: [PWM-Rückmeldung und Wasserdurchfluss](pwm_durchflusskennlinien.md).
 
