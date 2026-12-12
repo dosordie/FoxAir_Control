@@ -1,60 +1,129 @@
 # Automatische Regelung der Umwälzpumpe
 
-Ab Mainboard-Firmware **V3.3** kann die FoxAir die Drehzahl der Hauptumwälzpumpe automatisch anpassen.
+Ab Mainboard-Firmware **V3.3** kann die FoxAir die Drehzahl der Hauptumwälzpumpe (UP) automatisch anpassen.
 
 Ziel ist, die Pumpe nicht dauerhaft mit unnötig hoher Drehzahl laufen zu lassen.
+
+**P10 = 0 bedeutet aber nicht, dass die Pumpe sofort herunterregelt.** Die Wärmepumpe muss zunächst mehrere Bedingungen erfüllen. In bestimmten Situationen sind 100 % Pumpenleistung ausdrücklich vorgesehen.
 
 ## Voraussetzungen
 
 - passende Mainboard-Firmware, mindestens V3.3
-- Umwälzpumpe muss am dafür vorgesehenen Mainboard-Ausgang angeschlossen sein
-- **H31 – Pump Type** muss zum eingebauten Pumpentyp passen (normal Shimge 9...)
+- Umwälzpumpe muss am vorgesehenen PWM-Ausgang **P1-DO** angeschlossen sein
+- **H31 – Pump Type** muss zum eingebauten Pumpentyp passen (bei vielen GL9: Shimge APM25 9-130)
 - **P10 – Speed of Circulation Pump** muss auf **0 %** stehen
+- **A40 – Nenn-Wasserdurchfluss** muss passend eingestellt und größer als 0 sein
 
-Ein fester Wert bei P10 deaktiviert die automatische Drehzahlregelung.
+Ein fester Wert bei P10 deaktiviert die automatische Drehzahlregelung. Schutz- und Sonderfunktionen können die feste Vorgabe trotzdem übersteuern.
 
 ## Wann beginnt die Regelung?
 
-Nach dem Kompressorstart läuft die Pumpe zunächst mit hoher Drehzahl.
+Nach dem Kompressorstart läuft die Pumpe zunächst mit **100 %**. Bevor die Automatik die Drehzahl reduzieren darf, muss der erkannte Wasserdurchfluss etwa **10 Minuten lang mindestens 120 % von A40** erreichen. Auch die übrigen Freigabebedingungen müssen erfüllt sein.
 
-Die automatische Abregelung wird erst aktiv, wenn der Wasserdurchfluss für etwa 10 Minuten ausreichend hoch war.
+Danach verwendet die Regelung eine Mindestdurchflussgrenze:
 
-Wichtige Werte:
+| Einstellung | Mindestdurchfluss der Automatik |
+| --- | --- |
+| **D22 = 0** | ungefähr 80 % von A40 |
+| **D22 größer 0** | der eingestellte D22-Wert in m³/h |
 
-- **A40** = Nenn-Wasserdurchfluss
-- für die Freigabe muss der Ist-Durchfluss ungefähr über **A40 × 1,2** liegen
-- **D22** bestimmt den Mindestdurchfluss
-- bei **D22 = 0** verwendet die Regelung ungefähr **A40 × 0,8** als Untergrenze
+**Beispiel:** Bei A40 = 1,0 m³/h muss die Anlage für die Freigabe etwa 1,2 m³/h erreichen. Mit D22 = 0 darf die Automatik bei ungefähr 0,8 m³/h die Pumpendrehzahl nicht weiter absenken.
 
-Beim Abtauen kann die Pumpe wieder mit hoher bzw. voller Leistung laufen.
+Die Mindestgrenze ist kein fest eingeregelter Durchfluss. Die Pumpe darf ihre Leistung weiterhin erhöhen. A40 und D22 nicht verändern, nur um die Automatik früher freizugeben.
 
-## P11
+## Warum läuft meine Umwälzpumpe trotz P10 = 0 mit 100 %?
+
+Neben der Startphase gibt es mehrere Situationen, in denen die FoxAir die automatische Absenkung bewusst unterbricht.
+
+| Situation | Was passiert? |
+| --- | --- |
+| **Abtauen** | Für den Abtauvorgang wird volle Pumpenleistung angefordert. |
+| **Warmwasserbereitung** | Während der aktiven Warmwasserbereitung läuft die Hauptumwälzpumpe mit 100 %. |
+| **Desinfektion (Legionellenschaltung)** | Während dieses Sonderbetriebs werden ebenfalls 100 % angefordert. |
+| **Aktiver Heizstab** | Die elektrische Zusatzheizung hat Vorrang vor der automatischen Pumpenabsenkung. |
+| **Aktiver Frostschutz** | Die Frostschutzfunktion kann volle Pumpenleistung anfordern. |
+| **A40 = 0 oder kein gültiger Durchfluss** | Ohne gültige Durchflussgrundlage darf die Pumpe nicht automatisch absenken. |
+| **Ungültige Wasserfühler oder unplausible Spreizung** | Ohne zuverlässige Temperaturwerte ist eine sichere Spreizungsregelung nicht möglich. |
+| **Aktive Schutzbegrenzungen** | Bestimmte Schutzfunktionen, z. B. zu große Wasserspreizung, Niederdruck- oder Heißgastemperaturbegrenzung, erzwingen ebenfalls 100 %. |
+
+Die Tabelle beschreibt die wichtigsten bekannten Ursachen bei aktivem Pumpenbetrieb. Die Firmware besitzt weitere interne Freigabebedingungen.
+
+### Was passiert nach dem Abtauen oder der Warmwasserbereitung?
+
+Viele der oben genannten Sonder- und Schutzfunktionen setzen nicht nur die Pumpenvorgabe auf 100 %, sondern **setzen gleichzeitig die bereits erreichte Freigabe der Pumpenautomatik zurück**.
+
+Das bedeutet: Auch wenn die Wärmepumpe wieder normal heizt, muss sie die etwa **10 Minuten mit ausreichend hohem Durchfluss erneut erreichen**. Die Pumpe kann daher nach dem Abtauen, der Warmwasserbereitung oder einer Schutzbegrenzung noch längere Zeit mit 100 % laufen.
+
+### Was bedeutet ein ungültiger Durchfluss oder Wasserfühler?
+
+Die Wärmepumpe benötigt plausible Werte der beiden Wasserfühler **T01 (Einlass)** und **T02 (Auslass)**. Erkennt die Steuerung einen Fehler an einem dieser beiden Temperaturkanäle, sperrt sie die automatische Pumpenabsenkung. Beide Temperaturen sollten in FoxAir Control plausibel angezeigt werden.
+
+Bei vielen FoxAir-Geräten wird der Wasserdurchfluss aus der **PWM-Rückmeldung der Pumpe** berechnet. Deshalb kann Wasser fließen, obwohl die Wärmepumpe keinen gültigen Durchfluss erkennt. Mögliche Ursachen sind ein falsch eingestellter H31, eine fehlende oder unplausible Pumpenrückmeldung oder eine Störung der Pumpe.
+
+In der untersuchten V3.3 wird beispielsweise eine PWM-Rückmeldung von **85 % oder mehr** nicht mehr für die lokale Durchflussberechnung verwendet. Diese Rückmeldung ist **nicht** mit der angeforderten Pumpenleistung zu verwechseln.
+
+Mehr dazu: [PWM-Rückmeldung und Wasserdurchfluss](pwm_durchflusskennlinien.md).
+
+### Was ist eine falsche Richtung der Wasserspreizung?
+
+Beim normalen **Heizen** sollte das aus der Wärmepumpe kommende Wasser (T02) wärmer sein als das einströmende Wasser (T01). Beim normalen **Kühlen** ist es umgekehrt.
+
+Passt die Richtung der Temperaturdifferenz in einem entsprechenden Regelzustand etwa **30 Sekunden lang** nicht zur Betriebsart, sperrt die Firmware die automatische Absenkung und fordert 100 % an. Kurzzeitige Temperaturwechsel beim Start oder bei Betriebswechseln sind davon zu unterscheiden.
+
+Bei dauerhaft unplausiblen Temperaturen deshalb die Wasserfühler und die Hydraulik prüfen, statt die Schutzparameter zu verändern.
+
+## Wie arbeitet die Pumpenregelung?
+
+### P11 – gewünschte Spreizung
 
 **P11 – Target Temp. Diff. for Pump Speed Control** gibt die gewünschte Wasserspreizung vor.
 
-Die Regelung vergleicht die tatsächliche Spreizung zwischen **Einlass- und Auslasswassertemperatur** mit P11:
+Die Regelung vergleicht die tatsächliche Spreizung zwischen Einlass- und Auslasswassertemperatur mit P11:
 
 - Spreizung zu groß → Pumpendrehzahl erhöhen
 - Spreizung zu klein → Pumpendrehzahl reduzieren
 
-Innerhalb von ungefähr **±1 K** erfolgt keine Delta-T-Korrektur. Ab ungefähr **±3 K** wird stärker korrigiert.
+Innerhalb von ungefähr **±1 K** erfolgt keine Korrektur aufgrund der Spreizung. Ab einer Abweichung von ungefähr **3 K** wird doppelt so stark korrigiert.
 
-Die automatische Pumpenregelung verwendet dafür direkt die Einlass- und Auslasswassertemperatur. Sie ist damit nach aktuellem Reverse-Engineering-Stand **nicht von der gewählten Haupt-Regeltemperatur** abhängig, z. B. davon, ob die Wärmepumpe nach Auslasstemperatur oder Puffertemperatur regelt.
+Die automatische Pumpenregelung verwendet direkt die beiden Wassertemperaturen. Die Spreizungsberechnung ist damit nach aktuellem Reverse-Engineering-Stand unabhängig davon, ob die Wärmepumpe beispielsweise nach Auslass- oder Puffertemperatur regelt.
 
-## P12
+### P12 – Geschwindigkeit der Anpassung
 
-**P12 – Pump Speed Adjust Range for Each Period** beeinflusst, wie stark die Pumpendrehzahl pro Regelschritt verändert wird.
+**P12 – Pump Speed Adjust Range for Each Period** bestimmt die Änderung der Pumpenvorgabe je normalem Regelschritt (etwa einmal pro Minute).
 
-Für die normale Inbetriebnahme sollte dieser Wert zunächst nicht unnötig verändert werden.
-Der beobachtete Originalwert ist **2**.
+**Beispiel:** Bei P12 = 2 beträgt der normale Schritt 2 Prozentpunkte, bei großer Abweichung der Spreizung 4 Prozentpunkte.
 
-## Wenn die Pumpe nicht regelt
+Auch die **Kompressor-Sollfrequenz** beeinflusst die Pumpenregelung. Steigt oder fällt diese um ungefähr **6 Hz oder mehr**, kann die Automatik die Pumpenvorgabe zusätzlich um P12 erhöhen bzw. senken. Damit reagiert die Pumpe bereits auf eine Änderung der angeforderten Verdichterleistung und nicht erst auf die veränderte Spreizung.
 
-Als Erstes prüfen:
+Für die normale Inbetriebnahme sollte P12 zunächst nicht unnötig verändert werden. Der beobachtete Originalwert ist **2**.
 
-1. Ist die Pumpe richtig am Mainboard umgeklemmt?
-2. Ist H31 passend eingestellt?
-3. Steht P10 wirklich auf 0 %?
-4. Ist genügend Wasserdurchfluss vorhanden?
+### Warum erreicht die Pumpe im normalen Automatikbetrieb nicht 100 %?
 
-Siehe auch: [Umwälzpumpe am Mainboard umklemmen](up_umklemmen.md)
+Der normale automatische Regelbereich liegt in der untersuchten Firmware bei etwa **16 bis 92 %**. Das sind Grenzen der Pumpenvorgabe, keine garantierten tatsächlichen Drehzahlen.
+
+Sind die Freigabebedingungen erfüllt, regelt die Pumpe innerhalb dieses Bereichs. Eine Vorgabe von **100 %** stammt dagegen normalerweise aus der Startphase, einer noch nicht erfüllten Freigabebedingung oder einem Sonder-/Schutzbetrieb.
+
+## Was sollte ich prüfen, wenn die Pumpe nicht regelt?
+
+1. Ist die PWM-Leitung auf **P1-DO** angeschlossen? Siehe [Umwälzpumpe am Mainboard umklemmen](up_umklemmen.md).
+2. Ist **H31** passend eingestellt und steht **P10 auf 0 %**?
+3. Ist A40 größer als 0 und erreicht der angezeigte Durchfluss mindestens **120 % von A40** für etwa 10 Minuten?
+4. Läuft die Wärmepumpe durchgehend im normalen Heiz- oder Kühlbetrieb, ohne einen der oben genannten Sonderzustände?
+5. Sind die beiden Wassertemperaturen und die Durchflussanzeige plausibel? Sind P11 und P12 sinnvoll eingestellt?
+
+In FoxAir Control helfen dabei folgende Werte:
+
+| Register / Wert | Bedeutung |
+| --- | --- |
+| **2115** | Angeforderte Pumpenleistung in % |
+| **2116** | PWM-Rückmeldung der Pumpe (nicht die angeforderte Leistung) |
+| **2077** | Von der Wärmepumpe erkannter Wasserdurchfluss |
+| **T01 / T02** | Einlass- und Auslasstemperatur |
+| **2012** | Betriebszustand (z. B. 2 = Abtauen, 3 = Desinfektion, 4 = Warmwasser) |
+| **2139** | Schutz-/Frequenzbegrenzungsstatus: insbesondere Bit 1, 4 und 6 können die Pumpenautomatik übersteuern |
+
+Wenn 2115 bereits weniger als 100 % anzeigt, die Pumpe aber weiterhin mit voller Drehzahl läuft, sollte insbesondere die PWM-Anbindung geprüft werden. Zeigt 2115 dagegen dauerhaft 100 %, fordert die Steuerung selbst volle Pumpenleistung an.
+
+Mehr dazu: [Wasserdurchfluss und Pumpenbetriebsarten](wasserdurchfluss_pumpe.md) und [Schutzbedingte Frequenzbegrenzungen](auslauftemperatur_kompressorfrequenz.md).
+
+Die detaillierten Regelwerte und Freigabebedingungen wurden anhand der **Mainboard-Firmware V3.3 (82400644)** rekonstruiert. Für V3.4/V3.5 ist bisher keine grundlegende Änderung des P10/P11/P12-Regelalgorithmus nachgewiesen; nicht jede einzelne Bedingung wurde dort nochmals vollständig geprüft.
