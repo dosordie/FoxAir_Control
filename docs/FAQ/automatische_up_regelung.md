@@ -14,7 +14,7 @@ Ziel ist, die Pumpe nicht dauerhaft mit unnötig hoher Drehzahl laufen zu lassen
 - **P10 – Speed of Circulation Pump** muss auf **0 %** stehen
 - **A40 – Nenn-Wasserdurchfluss** muss passend eingestellt und größer als 0 sein
 
-Ein fester Wert bei P10 deaktiviert die automatische Drehzahlregelung. Schutz- und Sonderfunktionen können die feste Vorgabe trotzdem übersteuern.
+Ein fester Wert bei **P10 größer 0** deaktiviert die automatische Drehzahlregelung. Die automatische Anhebung auf 100 % beim Abtauen gilt dann nicht: Die Pumpe behält im normalen Pumpenbetrieb ihre feste Vorgabe. Das gilt auch für die weiter unten beschriebenen 100-%-Anforderungen der Pumpenautomatik. Bei fester Drehzahl muss deshalb auch beim Abtauen ausreichend Wasserdurchfluss gewährleistet sein. Die feste Vorgabe bedeutet nicht, dass die Pumpe unabhängig vom Betriebszustand immer eingeschaltet bleibt.
 
 ## Wann beginnt die Regelung?
 
@@ -33,7 +33,7 @@ Die Mindestgrenze ist kein fest eingeregelter Durchfluss. Die Pumpe darf ihre Le
 
 ## Warum läuft meine Umwälzpumpe trotz P10 = 0 mit 100 %?
 
-Neben der Startphase gibt es mehrere Situationen, in denen die FoxAir die automatische Absenkung bewusst unterbricht.
+Die folgenden Bedingungen beziehen sich auf **P10 = 0 (Automatikbetrieb)**. Neben der Startphase gibt es mehrere Situationen, in denen die FoxAir die automatische Absenkung bewusst unterbricht.
 
 | Situation | Was passiert? |
 | --- | --- |
