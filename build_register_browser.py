@@ -15,7 +15,7 @@ FIELDS = (
     "contact_unassigned_bits", "contact_unknown_polarity_bits", "cloud_local_unit",
     "write_min", "write_max", "write_enum", "source", "cloud_code", "cloud_silent_bit_write",
 )
-KNOWLEDGE_FIELDS = ("description", "knowledge", "notes", "note", "range", "default")
+KNOWLEDGE_FIELDS = ("description", "knowledge", "notes", "note", "range", "default", "effective_min")
 
 def load(name):
     obj = json.loads((ROOT / "data" / name).read_text(encoding="utf-8-sig"))

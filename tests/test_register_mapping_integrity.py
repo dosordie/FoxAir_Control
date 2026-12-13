@@ -32,6 +32,41 @@ def test_main_and_display_register_maps_do_not_overlap():
     assert duplicate_registers == []
 
 
+def test_heater_minimum_is_documented_without_changing_raw_write_limits():
+    from cloud.warmlink_codes import code_name
+    from core.foxair_phnix_core import RegisterMap, format_register_value, validate_register_write_value
+
+    main, _display = _load_static_maps()
+    knowledge = json.loads((ROOT / "data/foxair_phnix_knowledge.json").read_text(encoding="utf-8"))
+    for address, code in {1049: "A31", 1050: "A32", 1063: "A33", 1031: "A35", 1032: "H18", 1173: "R35", 1231: "R45", 1126: "D21"}.items():
+        entry = main[str(address)]
+        assert entry["code"] == code and entry["name"].startswith("E-Heizer ")
+        assert code_name(code) == entry["name"]
+        assert entry["description"] and knowledge[str(address)]["description"]
+    assert main["1031"]["type"] == "TEMP05"
+    assert knowledge["1050"]["effective_min"] == {"value": 10, "unit": "min", "firmware": "V3.5"}
+    info = RegisterMap(str(MAIN_MAP_PATH)).get(1050)
+    assert format_register_value(5, info) == "5 min"
+    assert validate_register_write_value(5, info) == 5
+
+
+def test_user_modbus_diagnostics_keep_missing_values_distinct_from_zero():
+    from core.foxair_phnix_core import RegisterMap, format_register_value, validate_register_write_value
+
+    regmap = RegisterMap(str(MAIN_MAP_PATH))
+    for address in (2110, 6012, 6020, 6023, 6039, 6088, 6089):
+        info = regmap.get(address)
+        with pytest.raises(ValueError, match="nur lesbar"):
+            validate_register_write_value(0, info)
+        if address != 2110:
+            assert info.metadata["interface"] == "direct_user_modbus"
+    flow = regmap.get(6020)
+    assert format_register_value(0x7FFF, flow) == "Nicht verfügbar"
+    assert format_register_value(0, flow) == "0.00 m³/h"
+    assert "Moduskonflikt" in format_register_value(16, regmap.get(6012))
+    assert format_register_value(100, regmap.get(6023)) == "100 %"
+
+
 def test_register_map_ignores_known_json_comment_metadata(tmp_path):
     from core.foxair_phnix_core import RegisterMap
 
@@ -211,9 +246,9 @@ def test_issue_register_mappings_and_diag_bitmaps():
     assert "Heiz-/Sommerabschaltung" in main["1464"]["name"]
     assert set(str(reg) for reg in range(6073, 6081)).issubset(main)
     assert all(main[str(reg)]["type"] == "BITFIELD" for reg in range(6073, 6081))
-    assert main["6073"]["bit_map"]["2"] == "internes Raw-I/O-Bit6"
-    assert main["6074"]["bit_map"]["5"] == "fest 0"
-    assert main["6080"]["bit_map"]["5"] == "+0x1A Bit10"
+    assert main["6073"]["bit_map"]["2"] == "Vierwegeventil"
+    assert set(main["6074"]["bit_map"]) == {"0", "1", "2", "3", "4", "8", "12"}
+    assert main["6080"]["bit_map"]["5"] == "E035"
 
     keys = list(main)
     assert keys.index("2149") < keys.index("2151") < keys.index("2152")

@@ -476,10 +476,11 @@
     "code": "A35",
     "function": "03/16",
     "mode": "r/w",
-    "name": "Electric Heater Off Temp Diff / E-Heizer Ausschalt-Temperaturdifferenz",
+    "name": "E-Heizer Ausschalt-Temperaturdifferenz",
     "step": "0.5",
     "type": "TEMP05",
-    "unit": "°C"
+    "unit": "°C",
+    "description": "Legt fest, wie weit die Abschaltschwelle unter der berechneten Referenztemperatur liegt. Die Einstellung ändert sich in Schritten von 0,5 Grad."
   },
   "1032": {
     "app_label": "Electric Heater Energy Stage",
@@ -493,13 +494,14 @@
     "code": "H18",
     "function": "03/16",
     "mode": "r/w",
-    "name": "Elektrische Heizstufe",
+    "name": "E-Heizer Maximale Heizstufe",
     "type": "DIGI1",
     "value_map": {
-      "1": "Elektrische Heizstufe 1",
-      "2": "Elektrische Heizstufe 2",
-      "3": "Elektrische Heizstufe 3"
-    }
+      "1": "Stufe 1",
+      "2": "Stufe 2",
+      "3": "Stufe 3"
+    },
+    "description": "Begrenzt die höchste Stufe, die die Zusatzheizung erreichen darf."
   },
   "1033": {
     "app_label": "3-Way Valve Polarity",
@@ -743,9 +745,9 @@
     "code": "A31",
     "function": "03/16",
     "mode": "r/w",
-    "name": "Electric-Heater-On AT Grenzwert / Temperaturparameter (ASM)",
+    "name": "E-Heizer Außentemperatur-Einschaltgrenze",
     "type": "TEMP1",
-    "description": "E-Heizer-Einschaltschwelle. Verwendet die über Register 1463 ausgewählte effektive Außentemperatur einschließlich T04-Fallback und nicht zwingend den lokalen T04 direkt.",
+    "description": "Außentemperaturgrenze für die normale Zuschaltung der Zusatzheizung. Maßgeblich ist der über Register 1463 aktivierte, gültige externe Fühler, sonst T04. Weitere Freigaben müssen erfüllt sein.",
     "temperature_source": "effective_at"
   },
   "1050": {
@@ -755,9 +757,11 @@
     "code": "A32",
     "function": "03/16",
     "mode": "r/w",
-    "name": "Electric Heater Delays Comp on Time",
+    "name": "E-Heizer Zuschaltverzögerung",
     "type": "MINUTES",
-    "unit": "min"
+    "unit": "min",
+    "description": "Bestimmt in ganzen Minuten den Zeitabstand für die Zuschaltung und das stufenweise Hochschalten der Zusatzheizung, solange die Freigaben erfüllt sind.",
+    "knowledge": "Wirksamer Mindestwert in Firmware V3.5: 10 min. Kleinere Werte wirken in der Regelung wie 10 min. Bei erfüllten Freigaben und maximaler Heizstufe 3 schaltet die Regelung nach 10, 20 und 30 min hoch. Ob Modbus kleinere Werte annimmt oder speichert, ist offen."
   },
   "1051": {
     "app_current_video_value": "10.0 °C",
@@ -933,7 +937,8 @@
     "mode": "r/w",
     "name": "E-Heizer Einschalt-Temperaturdifferenz",
     "type": "TEMP1",
-    "unit": "°C"
+    "unit": "°C",
+    "description": "Legt die Temperaturabweichung fest, ab der die Regelung im normalen Betrieb die Zusatzheizung anfordern kann."
   },
   "1064": {
     "app_current_video_value": "5 min",
@@ -1679,12 +1684,13 @@
     "function": "03/16",
     "last_review": "v39",
     "mode": "r/w",
-    "name": "Elektrische Heizung während des Abtauens aktivieren",
+    "name": "E-Heizer Freigabe während der Abtauung",
     "type": "DIGI1",
     "value_map": {
       "0": "Nein",
       "1": "Ja"
-    }
+    },
+    "description": "Erlaubt der Regelung, während der Abtauung die Zusatzheizung anzufordern. Weitere Betriebs- und Schutzbedingungen gelten."
   },
   "1127": {
     "app_label": "Water Flow of Defrosting",
@@ -2290,13 +2296,14 @@
     "code": "R35",
     "function": "03/16",
     "mode": "r/w",
-    "name": "Position des elektrischen Heizers",
+    "name": "E-Heizer Einbauposition",
     "type": "DIGI1",
     "value_map": {
-      "0": "Not Available",
-      "1": "Heating water circuit",
-      "2": "Tank/buffer heater"
-    }
+      "0": "Nicht verwendet",
+      "1": "Heizwasserkreis",
+      "2": "Speicher-/Tankheizung"
+    },
+    "description": "Legt fest, ob die Zusatzheizung verwendet wird und ob sie zum Heizwasserkreis oder zum Speicher gehört."
   },
   "1174": {
     "app_current_video_value": "2.0 °C",
@@ -2967,10 +2974,10 @@
     "function": "03/16",
     "last_review": "v0.2.32 video 2026-06-14",
     "mode": "r/w",
-    "name": "AT zum Starten des elektrischen Heizers ohne Verzögerung",
+    "name": "E-Heizer Außentemperaturgrenze ohne Verzögerung",
     "type": "TEMP1",
     "unit": "°C",
-    "description": "Verwendet die über Register 1463 ausgewählte effektive Außentemperatur einschließlich T04-Fallback. Die Rückschaltung besitzt eine zusätzliche Hysterese von ungefähr +2,0 K.",
+    "description": "Unterhalb dieser Außentemperatur kann die Zusatzheizung bei erfüllten Freigaben direkt auf die über H18 erlaubte Stufe schalten. Maßgeblich ist die ausgewählte Außentemperatur. Die Rückschaltung hat etwa 2 K Hysterese.",
     "temperature_source": "effective_at",
     "hysteresis": "ca. +2.0 K"
   },
@@ -3956,7 +3963,7 @@
     "code": "SG08",
     "function": "03/16",
     "mode": "r/w",
-    "name": "SG08 High-PV E-Heizer / Zusatzfunktion",
+    "name": "E-Heizer bei hoher PV-Leistung / Zusatzfunktion",
     "type": "DIGI1",
     "value_map": {
       "0": "Nein",
@@ -6115,10 +6122,17 @@
     }
   },
   "2110": {
-    "function": "16",
+    "function": "03",
     "mode": "read",
-    "name": "Reserviert",
-    "type": "RAW"
+    "name": "Moduskonflikt",
+    "type": "ENUM",
+    "write_allowed": false,
+    "firmware": "GL9 V3.4/V3.5",
+    "value_map": {
+      "0": "Kein Konflikt",
+      "1": "Moduskonflikt"
+    },
+    "description": "Die externe Betriebsart passt nicht zur Anlagenkonfiguration. Während des Konflikts fordert die Regelung den Verdichter nicht an."
   },
   "2111": {
     "function": "16",
@@ -7039,170 +7053,264 @@
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Raw I/O-/Switch-Diagnosewort",
-    "type": "BITFIELD",
-    "description": "Raw I/O-/Switch-Diagnosewort; Einzelbitsemantik offen."
+    "name": "Gerät ein oder aus",
+    "type": "ENUM",
+    "description": "Spiegelt den Ein-/Aus-Status der Wärmepumpe aus Register 2011.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "value_map": {
+      "0": "Aus",
+      "1": "Ein"
+    }
   },
   "6012": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Interner Betriebs-/Steuerzustand / Reason-Code",
+    "name": "Betriebszustand mit Moduskonflikt",
     "type": "ENUM",
+    "description": "Zeigt den aktuellen Betriebszustand. Ein Moduskonflikt hat Vorrang vor den übrigen Zuständen.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
     "value_map": {
-      "0": "Code 0 (Bedeutung offen)",
-      "1": "Code 1 (Bedeutung offen)",
-      "2": "Code 2 (Bedeutung offen)",
-      "3": "Code 3 (Bedeutung offen)",
-      "4": "Code 4 (Bedeutung offen)",
-      "16": "Code 16 (Bedeutung offen)"
-    },
-    "description": "Bekannte Codes 0, 1, 2, 3, 4 und 16; Klartextbedeutungen offen."
+      "0": "Kühlen",
+      "1": "Heizen",
+      "2": "Abtauen",
+      "3": "Thermische Desinfektion",
+      "4": "Warmwasser",
+      "16": "Moduskonflikt"
+    }
   },
   "6013": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Weiteres Raw-I/O-Diagnosewort",
-    "type": "BITFIELD",
-    "description": "Weiteres Raw-I/O-Diagnosewort; Einzelbitsemantik offen."
+    "name": "Wirksamer Regelsollwert",
+    "type": "TEMP1",
+    "description": "Zeigt den Regelsollwert nach der Begrenzung aus Register 2013.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "°C"
   },
   "6014": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Internes Statusbit 7 (Bedeutung offen)",
+    "name": "Warmwasserbetrieb aktiv",
     "type": "ENUM",
+    "description": "Zeigt die Auswahl des Warmwasserbetriebs. Die Auswahl kann während einer Abtauung oder Desinfektion bestehen bleiben.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
     "value_map": {
-      "0": "Bit 7 nicht gesetzt (Bedeutung offen)",
-      "1": "Bit 7 gesetzt (Bedeutung offen)"
-    },
-    "description": "Boolean aus internem Statusbit 7; Bedeutung offen."
+      "0": "Inaktiv",
+      "1": "Aktiv"
+    }
   },
   "6015": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Config-/Gerätevarianten-Diagnosewert",
-    "type": "RAW",
-    "description": "Config-/Gerätevarianten-Diagnosewert; Bedeutung offen."
+    "name": "Warmwasser-Solltemperatur",
+    "type": "TEMP1",
+    "description": "Spiegelt die eingestellte Warmwasser-Solltemperatur R01 aus Register 1157.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "°C"
   },
   "6018": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "WW-Tanktemperatur Diagnose",
+    "name": "Warmwasser-Speichertemperatur",
     "type": "TEMP1",
+    "description": "Zeigt die Warmwasser-Speichertemperatur T08. Der Rohwert 0x7FFF bedeutet, dass der Messwert fehlt.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
     "unit": "°C",
-    "invalid_raw": "0x7FFF",
-    "description": "Gleiche Quelle wie MAIN:2047; raw / 10 °C. 0x7FFF bedeutet ungültig / nicht verfügbar."
+    "availability": {
+      "invalid_raw": [
+        32767
+      ]
+    }
   },
   "6020": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Wasserdurchfluss Diagnose",
+    "name": "Wasserdurchfluss",
     "type": "FLOW_M3H_X100",
+    "description": "Zeigt den Wasserdurchfluss in m³/h. Der Rohwert 0x7FFF bedeutet, dass keine Durchflussmessung verfügbar ist.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
     "unit": "m³/h",
-    "invalid_raw": "0x7FFF",
-    "description": "Gleiche Quelle und bestätigte /100-m³/h-Skalierung wie MAIN:2077. 0x7FFF bedeutet nicht verfügbar / Sensor nicht vorhanden."
+    "availability": {
+      "invalid_raw": [
+        32767
+      ]
+    }
   },
   "6048": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Kompressor-Laufzeit Diagnose",
-    "type": "RAW",
-    "unit": "h",
-    "description": "Gleicher RAW-Wert wie MAIN:2032; keine davon abweichende Zeiteinheit angenommen."
+    "name": "Verdichter-Betriebsstunden",
+    "type": "UINT16",
+    "description": "Spiegelt die gezählten Betriebsstunden des Verdichters aus Register 2032.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "h"
   },
   "6073": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Engineering/DIAG digital I/O/status bitmap 6073",
+    "name": "Ausgangsstatus 2",
     "type": "BITFIELD",
-    "description": "Engineering/DIAG digital I/O/status bitmap. Bekannte Quellbit-Zuordnungen sind im Bit-Mapping dokumentiert; übrige Bits offen.",
+    "description": "Zeigt die internen Schaltsignale für Vierwegeventil und Alarmausgang.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
     "bit_map": {
-      "2": "internes Raw-I/O-Bit6",
-      "7": "internes Raw-I/O-Bit10"
+      "2": "Vierwegeventil",
+      "7": "Alarmausgang"
     }
   },
   "6074": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Engineering/DIAG digital I/O/status bitmap 6074",
+    "name": "Fühlerfehler 1",
     "type": "BITFIELD",
-    "description": "Engineering/DIAG digital I/O/status bitmap. Bekannte Quellbit-Zuordnungen sind im Bit-Mapping dokumentiert; übrige Bits offen.",
+    "description": "Zeigt Fehler der Wasser-, Außen-, Kältemittel- und Warmwasserfühler.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
     "bit_map": {
-      "0": "Source +0x1E Bit0",
-      "1": "Source +0x1E Bit1",
-      "2": "Source +0x20 Bit8 / Diagnosezustand",
-      "3": "Source +0x1E Bit3",
-      "4": "Source +0x1E Bit4",
-      "5": "fest 0",
-      "8": "Source +0x1E Bit11",
-      "9": "fest 0",
-      "12": "Source +0x1E Bit9",
-      "13": "fest 0",
-      "14": "fest 0"
+      "0": "Wassereintrittsfühler",
+      "1": "Wasseraustrittsfühler",
+      "2": "Warmwasserfühler oder Kommunikation mit Hydraulikmodul",
+      "3": "Außenfühler",
+      "4": "Sauggasfühler",
+      "8": "Heißgasfühler",
+      "12": "Fühler am EVI-Einlass"
     }
   },
   "6075": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Engineering/DIAG digital I/O/status bitmap 6075",
+    "name": "Fühlerfehler 2",
     "type": "BITFIELD",
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen."
+    "description": "Zeigt Fehler an drei weiteren Temperaturfühlern.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "Fühler am EVI-Auslass",
+      "4": "Frostschutzfühler",
+      "8": "Verdampferfühler"
+    }
   },
   "6076": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Engineering/DIAG digital I/O/status bitmap 6076",
+    "name": "Schutzabschaltungen 1",
     "type": "BITFIELD",
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen."
+    "description": "Zeigt Schutzmeldungen für Druck, Frost und Heißgastemperatur.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "Hochdruckschutz",
+      "4": "Niederdruckschutz",
+      "8": "Frostschutz",
+      "12": "Heißgastemperatur (P182)"
+    }
   },
   "6077": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Engineering/DIAG digital I/O/status bitmap 6077",
+    "name": "Drucksensor- und Fühlerfehler",
     "type": "BITFIELD",
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen."
+    "description": "Zeigt Fehler der Drucksensoren sowie am Verteilerrohr und Pufferspeicher.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "Hochdrucksensor (PP12)",
+      "4": "Drucksensor System 1",
+      "8": "Verteilerrohrfühler (P152)",
+      "12": "Pufferfühler oder Kommunikation mit Hydraulikmodul"
+    }
   },
   "6078": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Engineering/DIAG digital I/O/status bitmap 6078",
+    "name": "Schutzabschaltungen 2",
     "type": "BITFIELD",
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen."
+    "description": "Fasst weitere Schutz- und Fehlermeldungen zusammen.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "E19",
+      "1": "E29",
+      "2": "E065",
+      "3": "Wasseraustritt zu kalt",
+      "4": "Außentemperatur zu niedrig",
+      "5": "E04",
+      "6": "E032",
+      "7": "Temperaturdifferenz zwischen Eintritt und Austritt",
+      "9": "E035",
+      "11": "Kommunikation Lüfter 1",
+      "13": "TC"
+    }
   },
   "6079": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Engineering/DIAG digital I/O/status bitmap 6079",
+    "name": "Verriegelungen nach wiederholten Fehlern 1",
     "type": "BITFIELD",
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen."
+    "description": "Zeigt Verriegelungen nach wiederholten Temperatur-, Druck- oder Frostschutzmeldungen.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "Heißgastemperatur (P182)",
+      "4": "Hochdruckschutz",
+      "8": "Niederdruckschutz",
+      "12": "Frostschutz"
+    }
   },
   "6080": {
     "function": "03",
     "mode": "read",
     "block": "DIAG",
-    "name": "Engineering/DIAG digital I/O/status bitmap 6080",
+    "name": "Verriegelungen nach wiederholten Fehlern 2",
     "type": "BITFIELD",
-    "description": "Engineering/DIAG digital I/O/status bitmap. Bekannte Quellbit-Zuordnungen sind im Bit-Mapping dokumentiert; übrige Bits offen.",
+    "description": "Zeigt weitere Verriegelungen nach wiederholten Schutzmeldungen.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
     "bit_map": {
-      "0": "+0x1C Bit4",
-      "1": "+0x1C Bit3",
-      "2": "+0x1A Bit9",
-      "3": "+0x1A Bit8",
-      "4": "+0x1C Bit2",
-      "5": "+0x1A Bit10"
+      "0": "Wasseraustritt zu heiß",
+      "1": "Wasseraustritt zu kalt",
+      "2": "E04",
+      "3": "E032",
+      "4": "Temperaturdifferenz zwischen Eintritt und Austritt",
+      "5": "E035"
     }
   },
   "1430": {
@@ -7584,5 +7692,371 @@
     "write_allowed": false,
     "name": "Remote-Preset Heiz-Wassersollwert-Anhebung",
     "description": "Bestätigte Verwendung in der Remote-Modus-3/4-Presetfamilie. RAW 20 live beobachtet. Konkrete physikalische Skalierung bleibt offen; unsigned Rohwert ohne Einheit."
+  },
+  "6009": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Kennung des Diagnoseblocks",
+    "type": "RAW",
+    "description": "Fester Blockmarker. Der Rohwert ist 0x0210.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false
+  },
+  "6010": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Startadresse des Diagnoseblocks",
+    "type": "DIGI1",
+    "description": "Enthält die Startadresse 6001 des Diagnoseblocks.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false
+  },
+  "6016": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Wassertemperatur am Eintritt",
+    "type": "TEMP1",
+    "description": "Zeigt die kalibrierte Wassereintrittstemperatur T01 aus Register 2045.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "°C"
+  },
+  "6017": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Wassertemperatur am Austritt",
+    "type": "TEMP1",
+    "description": "Zeigt die kalibrierte Wasseraustrittstemperatur T02 aus Register 2046.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "°C"
+  },
+  "6019": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Lokale Außentemperatur",
+    "type": "TEMP1",
+    "description": "Zeigt die kalibrierte Temperatur am eingebauten Außenfühler T04 aus Register 2136.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "°C"
+  },
+  "6021": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Abtauung aktiv",
+    "type": "ENUM",
+    "description": "Zeigt, ob sich die Wärmepumpe im Betriebszustand Abtauen befindet.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "value_map": {
+      "0": "Inaktiv",
+      "1": "Aktiv"
+    }
+  },
+  "6022": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Verdichter-Istfrequenz",
+    "type": "DIGI1",
+    "description": "Zeigt die gemeldete Istfrequenz des Verdichters.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "Hz"
+  },
+  "6023": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Verdichterfrequenz relativ zur Referenz",
+    "type": "DIGI1",
+    "description": "Zeigt die Istfrequenz relativ zur Referenzfrequenz. In V3.5 stammt die Referenz aus C03. Schutz- und Begrenzungspfade können den Anzeigewert auf 100 % setzen.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "%"
+  },
+  "6024": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Softwarecode des Mainboards",
+    "type": "DIGI1",
+    "description": "Enthält den Softwarecode des untersuchten Mainboards.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false
+  },
+  "6025": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Firmwareversion des Mainboards",
+    "type": "DIGI1",
+    "description": "Im Diagnoseblock erscheint V3.4 als Rohwert 34 und V3.5 als Rohwert 35.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false
+  },
+  "6028": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Pufferspeichertemperatur",
+    "type": "TEMP1",
+    "description": "Zeigt die Temperatur am Pufferspeicherfühler T07 bei H25 = 2. Bei anderer Konfiguration liefert das Register 0. Der Rohwert 0x7FFF bedeutet, dass der Messwert fehlt.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "°C",
+    "availability": {
+      "requires": {
+        "1035": [
+          2
+        ]
+      },
+      "invalid_raw": [
+        32767
+      ]
+    }
+  },
+  "6039": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Abtau-Aufschub im Servicebetrieb",
+    "type": "ENUM",
+    "description": "Zeigt, ob die Regelung den Beginn der Abtauung wegen einer aktiven Service-Sitzung aufschiebt.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "value_map": {
+      "0": "Inaktiv",
+      "1": "Aktiv"
+    }
+  },
+  "6040": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Verdichter-Istfrequenz",
+    "type": "DIGI1",
+    "description": "Spiegelt die gemeldete Istfrequenz des Verdichters wie Register 6022.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "Hz"
+  },
+  "6044": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Drehzahl Lüfter 1",
+    "type": "DIGI1",
+    "description": "Spiegelt die gemeldete Drehzahl des ersten Lüfters aus Register 2074.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "U/min"
+  },
+  "6045": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Drehzahl Lüfter 2",
+    "type": "DIGI1",
+    "description": "Spiegelt die gemeldete Drehzahl des zweiten Lüfters aus Register 2075.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "unit": "U/min"
+  },
+  "6053": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Inverter-Fehlerwort 1",
+    "type": "BITFIELD",
+    "description": "Spiegelt das Statuswort aus Register 2081 im Diagnoseblock.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "F00 – IPM-Überstromfehler",
+      "1": "F01 – Kompressortreiberfehler",
+      "2": "Kompressor Überstrom",
+      "3": "Phasenverlust Eingangsspannung",
+      "4": "IPM Stromabtastfehler",
+      "5": "F26 – IGBT-Überhitzungsfehler",
+      "6": "Vorladefehler",
+      "7": "DC-Sammelschienen-Überspannung",
+      "8": "DC-Sammelschienen-Unterspannung",
+      "9": "AC-Eingangsspannung Unterspannung",
+      "10": "AC-Eingangs-Überstromabschaltung",
+      "11": "Eingangsspannungs-Abtastfehler",
+      "12": "DSP ↔ PFC Kommunikationsfehler",
+      "13": "F17 – Temperatursensorfehler Kompressortreiber",
+      "14": "F11 – Kommunikation DSP ↔ Kompressortreiber gestört",
+      "15": "F151 – Kommunikation Kompressortreiber ↔ Hauptplatine gestört"
+    }
+  },
+  "6054": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Inverter-Fehlerwort 2",
+    "type": "BITFIELD",
+    "description": "Spiegelt das Statuswort aus Register 2082 im Diagnoseblock.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "IPM Überhitzungsstopp",
+      "1": "F14 – Kompressor-Phasenausfall",
+      "3": "Eingangsstrom-Abtastfehler",
+      "6": "EEPROM-Fehler",
+      "7": "F10 – AC-Eingangsüberspannungsfehler",
+      "15": "Kompressor-Übergeschwindigkeitsschutz"
+    }
+  },
+  "6055": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Inverter-Warnwort",
+    "type": "BITFIELD",
+    "description": "Spiegelt das Statuswort aus Register 2083 im Diagnoseblock.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "F33 – Frequenzreduzierung wegen Kompressorstrom",
+      "1": "F16 – Kompressor-Schwachmagnetisierungsalarm",
+      "2": "Leistungseinheit Überhitzung",
+      "4": "F22 – Frequenzreduzierung wegen AC-Eingangsstrom",
+      "5": "EEPROM-Fehlerwarnung",
+      "7": "F24 – EEPROM beschädigt / ungültige Fehlerdaten"
+    }
+  },
+  "6056": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Lüftertreiber-Fehlerwort",
+    "type": "BITFIELD",
+    "description": "Spiegelt das Statuswort aus Register 2084 im Diagnoseblock.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "8": "F120 – Lüftertreiber-Temperatursensorfehler",
+      "9": "F108 – Lüftertreiber-IPM Überhitzungsfehler",
+      "10": "F105 – Lüftertreiber externer Überstromfehler",
+      "11": "F101 – Lüftertreiber Phasenausfall Versorgung",
+      "12": "F112 – Lüftertreiber Strommess-/Abtastfehler",
+      "13": "F102 – Lüftertreiber Startfehler",
+      "14": "F113 – Lüftertreiber interner Überstromfehler",
+      "15": "F109 – Lüftertreiber Überdrehzahlschutz"
+    }
+  },
+  "6069": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Druck- und Durchflussschalter",
+    "type": "BITFIELD",
+    "description": "Zeigt die Zustände der drei Schalteingänge aus Register 2034.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "Hochdruckschalter",
+      "4": "Niederdruckschalter",
+      "8": "Durchflussschalter"
+    }
+  },
+  "6072": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Ausgangsstatus 1",
+    "type": "BITFIELD",
+    "description": "Fasst interne Schaltsignale für Verdichter, Lüfter, Pumpe und Heizungen zusammen.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "Verdichter",
+      "4": "Lüfter",
+      "8": "Hauptumwälzpumpe",
+      "9": "Wannenheizung",
+      "11": "Mindestens eine elektrische Heizung angefordert",
+      "12": "Kurbelgehäuseheizung"
+    }
+  },
+  "6085": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Lüfter- und weitere Fehler",
+    "type": "BITFIELD",
+    "description": "Zeigt Fehler beider Lüfter und ein weiteres Statusbit aus Register 2090.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "13": "Status aus Register 2090, Bit 3",
+      "14": "Fehler Lüfter 1",
+      "15": "Fehler Lüfter 2"
+    }
+  },
+  "6088": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Service-Status",
+    "type": "BITFIELD",
+    "description": "Zeigt ausstehende Bestätigungen und die Sperre des zweiten Serviceblocks.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "Änderung im ersten Serviceblock noch nicht gelesen",
+      "1": "Änderung über WarmLink noch nicht gelesen",
+      "15": "Zweiter Serviceblock gesperrt"
+    }
+  },
+  "6089": {
+    "function": "03",
+    "mode": "read",
+    "block": "DIAG",
+    "name": "Schutz- und Betriebsstatus",
+    "type": "BITFIELD",
+    "description": "Fasst Verriegelung, Abtauung und interne Betriebszustände zusammen. Bit 4 kann bei erreichtem Sollwert oder blockierter Anforderung gesetzt sein. Bit 5 zeigt die logische Ventilansteuerung.",
+    "interface": "direct_user_modbus",
+    "firmware": "GL9 V3.4/V3.5",
+    "write_allowed": false,
+    "bit_map": {
+      "0": "Mindestens eine Verriegelung aktiv",
+      "1": "Abtauung aktiv",
+      "2": "Fest gesetzt",
+      "3": "R290-Kältemittelvariante",
+      "4": "Gerät eingeschaltet, keine Verdichteranforderung",
+      "5": "Umschaltventil auf Warmwasser angesteuert"
+    }
   }
 }

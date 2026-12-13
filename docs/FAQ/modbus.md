@@ -125,3 +125,17 @@ Init-Laufs oder einer offenen Abfrage mit 90 Registern wartet der Poller.
 **Modbus Warmlink LTE** verwendet sein eigenes Verbindungsprofil. Alte
 Host-/Port- und COM-Einstellungen werden beim Einlesen übernommen. Automatische
 LTE-Abfragen und der Init-Lauf verwenden die Mainboard-Adresse `0x63`.
+
+## Diagnosewerte am Benutzer-Modbus
+
+Bei der FoxAir Green 9 mit Firmware V3.4 oder V3.5 ist der Diagnoseblock **6001–6090** über den direkten Benutzer-Modbus lesbar. Wähle in FoxAir Control **Modbus Standard**. Suche im Offline Register-Browser nach dem gewünschten Register und wähle **ausgewähltes Register lesen**. Der [öffentliche Register-Browser](register-browser.md) erklärt die Werte und Bitbelegungen.
+
+| Register | Wofür es hilfreich ist |
+| --- | --- |
+| **6012** | Betriebszustand mit Moduskonflikt. Der Wert 16 zeigt einen Konflikt, den auch Register 2110 meldet. |
+| **6020** | Wasserdurchfluss in m³/h. `0x7FFF` bedeutet, dass die Messung fehlt. Ein Rohwert von 0 bleibt ein Durchflusswert von 0 m³/h. |
+| **6023** | Verdichterfrequenz relativ zur Referenz. Schutz- und Begrenzungspfade können den Anzeigewert auf 100 % setzen. Für die tatsächliche Frequenz in Hz verwende **6022**. |
+| **6039 / 6088** | Abtau-Aufschub und Informationen zur aktiven Service-Verarbeitung. |
+| **6089** | Schutz- und Betriebsstatus. Bit 0 meldet eine Verriegelung. Ein gesetztes Bit 4 zeigt in den erfassten Betriebszuständen, dass das Gerät eingeschaltet ist und die Regelung den Verdichter gerade nicht anfordert. |
+
+Eine Abfrage des Diagnoseblocks setzt intern ein Service-Sitzungssignal. Im normalen Betrieb wird dieses Signal von der Firmware zurückgesetzt. Während einer aktiven Service-Sitzung können wiederholte Abfragen den Beginn einer Abtauung verzögern. FoxAir Control liest die Diagnosewerte deshalb auf Abruf. Der normale Auto-Poll erfasst weiterhin die Statusregister 2001–2180.

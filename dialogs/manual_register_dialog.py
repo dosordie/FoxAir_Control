@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QPushButton, QSpinBox, QTextEdit, QVBoxLayout,
 )
 
-from core.foxair_phnix_core import DEFAULT_BUS_ADDR, DecodedRegister, hexdump
+from core.foxair_phnix_core import DEFAULT_BUS_ADDR, USER_DIAG_END, USER_DIAG_START, DecodedRegister, hexdump
 from dialogs.dialog_helpers import app_icon
 
 
@@ -156,6 +156,11 @@ class ManualRegisterDialog(QDialog):
     def _send_current_read(self, *, cyclic: bool = False) -> None:
         addr = self._addr()
         quantity = int(self.count_spin.value())
+        if (cyclic and addr <= USER_DIAG_END and addr + quantity > USER_DIAG_START
+                and self.main_window.current_backend_key() == "standard_modbus"):
+            self.cyclic_read_cb.setChecked(False)
+            self.result_box.setPlainText("Diagnoseregister 6001–6090 bitte mit „FC03 lesen“ einzeln abfragen.")
+            return
         slave_addr = self._bus()
         self._remember_register(addr, for_read=True)
         if cyclic and self._read_pending(addr, quantity, slave_addr):

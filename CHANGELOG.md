@@ -1,5 +1,8 @@
 ## Unreleased
 
+- E-Heizer-Parameter auf Deutsch vereinheitlicht und die Zuschaltverzögerung erläutert. Bei Firmware V3.5 wirken mindestens 10 Minuten.
+- Diagnosewerte für die FoxAir Green 9 mit Firmware V3.4 und V3.5 ergänzt. Sie sind über Modbus Standard auf Abruf lesbar. Die FAQ erklärt unter anderem Moduskonflikt, fehlende Durchflussmessung und relative Verdichterfrequenz.
+
 - Betriebsart Timer 1-6: bestehenden Editor modernisiert und um Cloud-Autoload
   aller 45 M-Codes, geänderte Batch-Writes und frische Einzel-Readbacks erweitert.
   HH:MM-Wörter, bereits skalierte °C/kW und 16-Bit-Masken werden getrennt behandelt;

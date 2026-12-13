@@ -29,6 +29,11 @@ def test_public_register_browser_preserves_packed_fields_and_diagnostics(tmp_pat
     assert rows[2179]["availability"]["engineering_bounds"] == [0, 100]
     assert 14 in rows[2034]["contact_unknown_polarity_bits"]
     assert rows[2034]["access"] == "Nur lesen"
+    assert rows[1050]["knowledge"]["effective_min"]["value"] == 10
+    assert "write_min" not in rows[1050]
+    assert rows[6020]["access"] == "Nur lesen"
+    assert rows[6020]["interface"] == "direct_user_modbus"
+    assert rows[6020]["availability"]["invalid_raw"] == [32767]
     assert rows[1016]["cloud_code"] == "hanControl"
     assert rows[1016]["cloud_silent_bit_write"] == 1
     assert set(rows[1016]["bit_map"]) == {"0", "1", "2"}

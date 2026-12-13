@@ -136,13 +136,13 @@
   },
   "1031": {
     "default": "0",
-    "description": "Temperaturdifferenz zum Abschalten der elektrischen Heizung. 0.5 °C Schritte; raw 0 = 0.0 °C. Standard laut App: 0 °C. Vom User korrigiert; vorher fälschlich als Indoor Unit Type gemappt.",
+    "description": "Legt fest, wie weit die Abschaltschwelle unter der berechneten Referenztemperatur liegt. Die Einstellung ändert sich in Schritten von 0,5 Grad.",
     "source": "User Korrektur + App-Video; v37",
     "source_app_video": "App-Video A-Block ScreenRecording_06-13-2026 10-50-12; v38"
   },
   "1032": {
     "default": "3",
-    "description": "1-Elektrische Heizstufe 1 2-Elektrische Heizstufe 2 , 3-Elektrische Heizstufe 3",
+    "description": "Begrenzt die höchste Stufe, die die Zusatzheizung erreichen darf.",
     "source": "v36 Beschreibung/App-Review",
     "source_app_video": "ScreenRecording_06-13-2026_Parameterblock1"
   },
@@ -279,15 +279,21 @@
   },
   "1049": {
     "default": "-80",
-    "description": "Quelle Forum - Stimmt mit WarmeLink überein; ASM: A31, Celsius-Grenzwert max. 60°C / Fahrenheit-Behandlung",
+    "description": "Außentemperaturgrenze für die normale Zuschaltung der Zusatzheizung. Maßgeblich ist der über Register 1463 aktivierte, gültige externe Fühler, sonst T04. Weitere Freigaben müssen erfüllt sein.",
     "source": "ASM DEMONS.ASM",
     "source_app_video": "App-Video A-Block ScreenRecording_06-13-2026 10-50-12; v38",
     "knowledge": "A31 verwendet die über Register 1463 ausgewählte effektive Außentemperatur einschließlich T04-Fallback."
   },
   "1050": {
     "default": "60",
-    "description": "Quelle Forum - Stimmt mit WarmeLink überein; App: Electric Heater Delays Comp. On Time, Minuten",
-    "source_app_video": "App-Video A-Block ScreenRecording_06-13-2026 10-50-12; v38"
+    "description": "Bestimmt in ganzen Minuten den Zeitabstand für die Zuschaltung und das stufenweise Hochschalten der Zusatzheizung, solange die Freigaben erfüllt sind.",
+    "source_app_video": "App-Video A-Block ScreenRecording_06-13-2026 10-50-12; v38",
+    "knowledge": "Wirksamer Mindestwert in Firmware V3.5: 10 min. Kleinere Werte wirken in der Regelung wie 10 min. Bei erfüllten Freigaben und maximaler Heizstufe 3 schaltet die Regelung nach 10, 20 und 30 min hoch. Ob Modbus kleinere Werte annimmt oder speichert, ist offen.",
+    "effective_min": {
+      "value": 10,
+      "unit": "min",
+      "firmware": "V3.5"
+    }
   },
   "1051": {
     "default": "21",
@@ -401,7 +407,7 @@
   },
   "1063": {
     "default": "30",
-    "description": "App: Electric Heater Opening Temp. Diff; Anzeige in °C, sichtbar 3.0°C",
+    "description": "Legt die Temperaturabweichung fest, ab der die Regelung im normalen Betrieb die Zusatzheizung anfordern kann.",
     "source_app_video": "App-Video A-Block ScreenRecording_06-13-2026 10-50-12; v38"
   },
   "1064": {
@@ -979,7 +985,7 @@
   },
   "1126": {
     "default": "1",
-    "description": "0-Nein/1-Ja",
+    "description": "Erlaubt der Regelung, während der Abtauung die Zusatzheizung anzufordern. Weitere Betriebs- und Schutzbedingungen gelten.",
     "source": "v36 Beschreibung/App-Review",
     "source_app_video": "App-Video F/D-Block ScreenRecording_06-13-2026 12-47-25; v39"
   },
@@ -1282,7 +1288,7 @@
   },
   "1173": {
     "default": "0",
-    "description": "0-nicht verwendet/1-Wasserheizkreislauf /2-Wassertankheizung/Puffer Tankheizung,",
+    "description": "Legt fest, ob die Zusatzheizung verwendet wird und ob sie zum Heizwasserkreis oder zum Speicher gehört.",
     "source": "v36 Beschreibung/App-Review"
   },
   "1174": {
@@ -1678,7 +1684,8 @@
   },
   "1231": {
     "default": "-10",
-    "description": "-50 bis 20°C. R45 verwendet die effektive/ausgewählte AT; Rückschaltung mit ungefähr +2,0 K Hysterese."
+    "description": "Unterhalb dieser Außentemperatur kann die Zusatzheizung bei erfüllten Freigaben direkt auf die über H18 erlaubte Stufe schalten. Maßgeblich ist die ausgewählte Außentemperatur. Die Rückschaltung hat etwa 2 K Hysterese.",
+    "notes": "Bisher dokumentierter Einstellbereich: −50 bis 20 °C."
   },
   "1232": {
     "default": "5",
@@ -2938,7 +2945,9 @@
     "source": "Live beobachtet; Register 200-215, Bus 0x63, Frame 0x00C8"
   },
   "2110": {
-    "default": "0"
+    "default": "0",
+    "description": "Die externe Betriebsart passt nicht zur Anlagenkonfiguration. Während des Konflikts fordert die Regelung den Verdichter nicht an.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "2111": {
     "default": "463"
@@ -3094,68 +3103,68 @@
     "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140; Issue #176; https://github.com/dosordie/FoxAir_private/blob/main/docs/reverse_engineering/firmware/V3.5/open_registers_followup_2026-10-15.md; https://github.com/dosordie/FoxAir_private/blob/main/docs/reverse_engineering/FW3.3-MAIN-2139-FREQUENZLIMITIERUNGEN.md"
   },
   "6011": {
-    "description": "Raw I/O-/Switch-Diagnosewort; Einzelbitsemantik offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Spiegelt den Ein-/Aus-Status der Wärmepumpe aus Register 2011.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6012": {
-    "description": "Bekannte Codes 0, 1, 2, 3, 4 und 16; Klartextbedeutungen offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt den aktuellen Betriebszustand. Ein Moduskonflikt hat Vorrang vor den übrigen Zuständen.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6013": {
-    "description": "Weiteres Raw-I/O-Diagnosewort; Einzelbitsemantik offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt den Regelsollwert nach der Begrenzung aus Register 2013.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6014": {
-    "description": "Boolean aus internem Statusbit 7; Bedeutung offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt die Auswahl des Warmwasserbetriebs. Die Auswahl kann während einer Abtauung oder Desinfektion bestehen bleiben.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6015": {
-    "description": "Config-/Gerätevarianten-Diagnosewert; Bedeutung offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Spiegelt die eingestellte Warmwasser-Solltemperatur R01 aus Register 1157.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6018": {
-    "description": "Gleiche Quelle wie MAIN:2047; raw / 10 °C. 0x7FFF bedeutet ungültig / nicht verfügbar.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt die Warmwasser-Speichertemperatur T08. Der Rohwert 0x7FFF bedeutet, dass der Messwert fehlt.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6020": {
-    "description": "Gleiche Quelle und bestätigte /100-m³/h-Skalierung wie MAIN:2077. 0x7FFF bedeutet nicht verfügbar / Sensor nicht vorhanden.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt den Wasserdurchfluss in m³/h. Der Rohwert 0x7FFF bedeutet, dass keine Durchflussmessung verfügbar ist.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6048": {
-    "description": "Gleicher RAW-Wert wie MAIN:2032; keine davon abweichende Zeiteinheit angenommen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Spiegelt die gezählten Betriebsstunden des Verdichters aus Register 2032.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6073": {
-    "description": "Engineering/DIAG digital I/O/status bitmap. Bekannte Quellbit-Zuordnungen sind im Bit-Mapping dokumentiert; übrige Bits offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt die internen Schaltsignale für Vierwegeventil und Alarmausgang.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6074": {
-    "description": "Engineering/DIAG digital I/O/status bitmap. Bekannte Quellbit-Zuordnungen sind im Bit-Mapping dokumentiert; übrige Bits offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt Fehler der Wasser-, Außen-, Kältemittel- und Warmwasserfühler.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6075": {
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt Fehler an drei weiteren Temperaturfühlern.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6076": {
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt Schutzmeldungen für Druck, Frost und Heißgastemperatur.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6077": {
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt Fehler der Drucksensoren sowie am Verteilerrohr und Pufferspeicher.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6078": {
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Fasst weitere Schutz- und Fehlermeldungen zusammen.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6079": {
-    "description": "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt Verriegelungen nach wiederholten Temperatur-, Druck- oder Frostschutzmeldungen.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "6080": {
-    "description": "Engineering/DIAG digital I/O/status bitmap. Bekannte Quellbit-Zuordnungen sind im Bit-Mapping dokumentiert; übrige Bits offen.",
-    "source": "Reverse Engineering GL9 Firmware; Issues #117/#138/#139/#140"
+    "description": "Zeigt weitere Verriegelungen nach wiederholten Schutzmeldungen.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   },
   "1430": {
     "knowledge": "MAIN:1430 existiert bereits vor V3.5. Effektiv uint8, persistent im 32-Byte-Record 0x218, Default 0: 0 = Gate nicht aktiv, != 0 = Gate aktiv. Fuer V3.5 ist die zusaetzliche Verwendung als notwendiges Gate des positiven 8055-Heizboosts bestaetigt (zusammen mit MAIN:1492.high != 0, Z01 in {4,5,6}, int16(8055) > 0). Ausserdem ist 1430 ein alternativer Aktivierungsweg des dokumentierten 30-Minuten-Qualifier-Pfads. Offizieller PHNIX-Name bleibt offen.",
@@ -3238,5 +3247,101 @@
   "2133": {
     "description": "WarmLink iOS 3.5.0 bestätigt für Statuswert 5 die Cloud-ENUM-Bezeichnung „Standard“ (Normalbetrieb). Ob die GL9 diesen Status vor Ort erreicht, ist offen.",
     "source": "WarmLink iOS 3.5.0, Cloud-ENUM-Abfrage (#209)"
+  },
+  "6009": {
+    "description": "Fester Blockmarker. Der Rohwert ist 0x0210.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6010": {
+    "description": "Enthält die Startadresse 6001 des Diagnoseblocks.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6016": {
+    "description": "Zeigt die kalibrierte Wassereintrittstemperatur T01 aus Register 2045.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6017": {
+    "description": "Zeigt die kalibrierte Wasseraustrittstemperatur T02 aus Register 2046.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6019": {
+    "description": "Zeigt die kalibrierte Temperatur am eingebauten Außenfühler T04 aus Register 2136.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6021": {
+    "description": "Zeigt, ob sich die Wärmepumpe im Betriebszustand Abtauen befindet.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6022": {
+    "description": "Zeigt die gemeldete Istfrequenz des Verdichters.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6023": {
+    "description": "Zeigt die Istfrequenz relativ zur Referenzfrequenz. In V3.5 stammt die Referenz aus C03. Schutz- und Begrenzungspfade können den Anzeigewert auf 100 % setzen.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6024": {
+    "description": "Enthält den Softwarecode des untersuchten Mainboards.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6025": {
+    "description": "Im Diagnoseblock erscheint V3.4 als Rohwert 34 und V3.5 als Rohwert 35.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6028": {
+    "description": "Zeigt die Temperatur am Pufferspeicherfühler T07 bei H25 = 2. Bei anderer Konfiguration liefert das Register 0. Der Rohwert 0x7FFF bedeutet, dass der Messwert fehlt.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6039": {
+    "description": "Zeigt, ob die Regelung den Beginn der Abtauung wegen einer aktiven Service-Sitzung aufschiebt.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6040": {
+    "description": "Spiegelt die gemeldete Istfrequenz des Verdichters wie Register 6022.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6044": {
+    "description": "Spiegelt die gemeldete Drehzahl des ersten Lüfters aus Register 2074.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6045": {
+    "description": "Spiegelt die gemeldete Drehzahl des zweiten Lüfters aus Register 2075.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6053": {
+    "description": "Spiegelt das Statuswort aus Register 2081 im Diagnoseblock.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6054": {
+    "description": "Spiegelt das Statuswort aus Register 2082 im Diagnoseblock.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6055": {
+    "description": "Spiegelt das Statuswort aus Register 2083 im Diagnoseblock.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6056": {
+    "description": "Spiegelt das Statuswort aus Register 2084 im Diagnoseblock.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6069": {
+    "description": "Zeigt die Zustände der drei Schalteingänge aus Register 2034.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6072": {
+    "description": "Fasst interne Schaltsignale für Verdichter, Lüfter, Pumpe und Heizungen zusammen.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6085": {
+    "description": "Zeigt Fehler beider Lüfter und ein weiteres Statusbit aus Register 2090.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6088": {
+    "description": "Zeigt ausstehende Bestätigungen und die Sperre des zweiten Serviceblocks.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
+  },
+  "6089": {
+    "description": "Fasst Verriegelung, Abtauung und interne Betriebszustände zusammen. Bit 4 kann bei erreichtem Sollwert oder blockierter Anforderung gesetzt sein. Bit 5 zeigt die logische Ventilansteuerung.",
+    "source": "Firmwareanalyse FoxAir Green 9, V3.4 und V3.5"
   }
 }

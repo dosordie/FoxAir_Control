@@ -82,6 +82,19 @@ def test_wp_search_includes_note_and_shows_it_in_description(browser):
     assert "Reverse-Engineering" in item["detail"]
 
 
+@pytest.mark.parametrize("backend, can_read", [("standard_modbus", True), ("warmlink_raw", False), ("display_modbus", False)])
+def test_diagnostic_browser_reads_only_on_the_user_bus(browser, monkeypatch, backend, can_read):
+    reads = []
+    monkeypatch.setattr(browser.main_window, "current_backend_key", lambda: backend, raising=False)
+    monkeypatch.setattr(browser.main_window, "send_read_request", lambda *args, **kwargs: reads.append(args), raising=False)
+    assert _search(browser, "^6020 ", regex=True) == {6020}
+    browser.table.setCurrentCell(0, 0)
+    assert browser.read_btn.isEnabled() is can_read
+    assert not browser.write_btn.isEnabled()
+    browser.read_selected()
+    assert reads == ([(6020, 1)] if can_read else [])
+
+
 def test_display_search_supports_decimal_and_hex_addresses(browser):
     browser.source_combo.setCurrentIndex(browser.source_combo.findData("display"))
 

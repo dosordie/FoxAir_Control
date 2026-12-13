@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 from cloud.warmlink_codes import warmlink_service_metadata
 
 DEFAULT_BUS_ADDR = 0x63
+USER_DIAG_START = 6001
+USER_DIAG_END = 6090
 MODBUS_FUNC_READ_HOLDING = 0x03
 MODBUS_FUNC_WRITE_SINGLE = 0x06
 MODBUS_FUNC_WRITE_MULTIPLE = 0x10
@@ -257,6 +259,8 @@ def unavailable_register_value(
     if value is None:
         return "Nicht verfügbar"
     rules = metadata.get("availability", {})
+    if not engineering and value in rules.get("invalid_raw", ()):
+        return "Nicht verfügbar"
     context = context or {}
     for address, allowed in rules.get("requires", {}).items():
         other = context.get(int(address))

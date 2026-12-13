@@ -191,6 +191,7 @@ class OfflineRegisterBrowserDialog(QDialog):
                 "name": clean,
                 "app_label": str(data.get("app_label", "")),
                 "dtype": str(data.get("type", "RAW")),
+                "local_diagnostic": block == "DIAG" and data.get("interface") == "direct_user_modbus",
                 "info": detail_text.replace("\n", " | "),
                 "detail": detail_text,
                 "has_extra": register_has_extra_info(data, reg_no=reg, device_model=self.main_window.current_device_model()),
@@ -267,13 +268,16 @@ class OfflineRegisterBrowserDialog(QDialog):
     def _show_selected_description(self):
         reg = self._selected_reg()
         virtual = self._current_source() == "unit1"
-        self.read_btn.setEnabled(reg is not None and not virtual)
-        self.write_btn.setEnabled(reg is not None and not virtual)
+        it = self._find_visible_item_by_reg(reg) if reg is not None else None
+        local_diagnostic = (it or {}).get("local_diagnostic", False)
+        can_read = not local_diagnostic or self.main_window.current_backend_key() == "standard_modbus"
+        self.read_btn.setEnabled(reg is not None and not virtual and can_read)
+        self.read_btn.setToolTip("Diagnoseregister sind über Modbus Standard erreichbar." if local_diagnostic else "")
+        self.write_btn.setEnabled(reg is not None and not virtual and not local_diagnostic)
         self.edit_info_btn.setEnabled(reg is not None and self._current_source() == "warmlink")
         if reg is None:
             self.description_box.setText("Beschreibung: --")
             return
-        it = self._find_visible_item_by_reg(reg)
         detail = str((it or {}).get("detail", "")).strip()
         if detail:
             self.description_box.setText(detail.replace("\n", "   |   "))
@@ -291,7 +295,7 @@ class OfflineRegisterBrowserDialog(QDialog):
             self._show_selected_description()
 
     def write_selected(self):
-        if self._current_source() == "unit1":
+        if not self.write_btn.isEnabled():
             return
         reg = self._selected_reg()
         if reg is not None:
@@ -299,7 +303,7 @@ class OfflineRegisterBrowserDialog(QDialog):
             self.main_window.open_register_quick_write(reg, bus)
 
     def read_selected(self):
-        if self._current_source() == "unit1":
+        if not self.read_btn.isEnabled():
             return
         reg = self._selected_reg()
         if reg is not None:
