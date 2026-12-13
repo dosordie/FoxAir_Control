@@ -1,0 +1,4 @@
+- Die Einstellungen für den elektrischen Heizstab heißen jetzt überall gleich und werden kurz erklärt. Die Hilfe zeigt, ab wann der Heizstab zuschalten kann.
+- Die Diagnose zeigt mehr über den Betrieb der Wärmepumpe, etwa ob gerade abgetaut wird oder ein Messwert fehlt.
+- In der WarmLink-Ansicht wird die aktuelle Ansteuerung der Umwälzpumpe angezeigt. Der Ruhemodus lässt sich direkt ein- und ausschalten.
+- Der Online-Registerbrowser und die FAQ enthalten die neuen Beschreibungen.
