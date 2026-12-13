@@ -69,7 +69,7 @@
       attr("Lokaler Anzeigecode (kein Cloud-Abfragecode)",r.display_code),
       attr("Hinterlegter Parametercode",r.display_code && r.code ? r.code : null),
       attr("Firmware",r.firmware),attr("Parametergruppe",r.block||r.group),
-      attr("Schnittstelle",r.interface),attr("Rohwertformat",r.raw_format),
+      attr("Schnittstelle",r.interface==="direct_user_modbus"?"Benutzer-Modbus (Modbus Standard)":r.interface),attr("Rohwertformat",r.raw_format),
       attr("Speicherung",r.persistence),attr("Quell-Slave",r.source_slave),
       attr("Quellregister",r.source_register),attr("Mainboard-Bezüge",r.main_aliases),
       attr("Schreibwege",r.write_backends),attr("Cloud-Einheit",r.cloud_local_unit),

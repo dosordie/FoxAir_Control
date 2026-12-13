@@ -75,17 +75,17 @@ Die normale Zusatzheizung verwendet zwei logische Ausgänge:
 
 ### Wie funktioniert die zeitliche Staffelung?
 
-**A32 / Modbus 1050** bestimmt den Zeitabstand in Minuten. Die Firmware begrenzt den intern verwendeten Wert auf **mindestens 10 Minuten**.
+**A32 / 1050 – E-Heizer Zuschaltverzögerung** bestimmt den Zeitabstand in ganzen Minuten. In Firmware **V3.5** rechnet die Steuerung mit dem größeren Wert aus A32 und **10 Minuten**. Ein kleinerer zurückgelesener Wert wirkt in der Regelung daher wie 10 Minuten. Ob die Firmware Werte unter 10 Minuten über Modbus annimmt und dauerhaft speichert, ist offen.
 
 Besteht weiterhin Heizbedarf, gelten im normalen Betrieb diese drei Zeitgrenzen:
 
 | Erreichte Zeit | Bedingung | Ausgangszustand |
 | --- | --- | --- |
-| **1 × A32** | H18 ≥ 1 | Stufe 1: RO07 |
-| **2 × A32** | H18 ≥ 2 | Stufe 2: RO08, RO07 aus |
-| **3 × A32** | H18 ≥ 3 | Stufe 3: RO07 + RO08 |
+| **1 × wirksame Wartezeit** | H18 ≥ 1 | Stufe 1: RO07 |
+| **2 × wirksame Wartezeit** | H18 ≥ 2 | Stufe 2: RO08, RO07 aus |
+| **3 × wirksame Wartezeit** | H18 ≥ 3 | Stufe 3: RO07 + RO08 |
 
-Beispiel **A32 = 30 Minuten**: 30 / 60 / 90 Minuten. Bei **A32 = 60 Minuten**: 60 / 120 / 180 Minuten.
+Bei **A32 = 10 Minuten** liegen die Stufenzeitpunkte bei **10, 20 und 30 Minuten**. Bei **A32 = 30 Minuten** sind es 30, 60 und 90 Minuten.
 
 **Wichtig:** Die Wartezeit gilt nur, solange die Voraussetzungen für die Zuschaltung erfüllt sind. Betriebs- und Schutzbedingungen können die Zuschaltung verhindern oder die bereits erreichte Stufe wieder abschalten und die Wartezeit zurücksetzen.
 
@@ -112,14 +112,14 @@ Für **A31 und R45** zählt die Außentemperatur des **externen Fühlers**, wenn
 
 | Parameter / Register | Bedeutung |
 | --- | --- |
-| **H18 / 1032** | Maximale elektrische Heizstufe 1–3 |
-| **R35 / 1173** | Verwendung der elektrischen Zusatzheizung: 0 = nicht verwendet, 1 = Heizwasserkreis, 2 = Speicher-/Tankheizung |
-| **A31 / 1049** | Außentemperaturgrenze für die normale Zuschaltung |
-| **A32 / 1050** | Zeitabstand zwischen den Stufen in Minuten |
-| **A33 / 1063** | Erforderliche Temperaturabweichung zur Zuschaltung (Temperatur-Rohwert in Zehntelgrad) |
-| **A35 / 1031** | Abschaltdifferenz: Die Zusatzheizung wird im normalen Regelablauf zurückgenommen, sobald die maßgebliche Temperatur die berechnete Referenztemperatur minus A35 erreicht. |
-| **R45 / 1231** | Außentemperaturgrenze für die Heizstabzuschaltung ohne Wartezeit |
-| **D21 / 1126** | Freigabe einer zusätzlichen elektrischen Heizanforderung während des Abtauens |
+| **H18 / 1032** | E-Heizer Maximale Heizstufe (1–3) |
+| **R35 / 1173** | E-Heizer Einbauposition (0 = nicht verwendet, 1 = Heizwasserkreis, 2 = Speicher-/Tankheizung) |
+| **A31 / 1049** | E-Heizer Außentemperatur-Einschaltgrenze für die normale Zuschaltung |
+| **A32 / 1050** | E-Heizer Zuschaltverzögerung in Minuten, wirksam ab 10 Minuten in V3.5 |
+| **A33 / 1063** | E-Heizer Einschalt-Temperaturdifferenz (Rohwert in Zehntelgrad) |
+| **A35 / 1031** | E-Heizer Ausschalt-Temperaturdifferenz. Die Zusatzheizung wird zurückgenommen, sobald die maßgebliche Temperatur die berechnete Referenztemperatur minus A35 erreicht. |
+| **R45 / 1231** | E-Heizer Außentemperaturgrenze ohne Verzögerung |
+| **D21 / 1126** | E-Heizer Freigabe während der Abtauung |
 | **D24 / 1129** | Auswahl des Wasserkreises in bestimmten Abtauzuständen; keine direkte Heizstabfreigabe |
 | **1463** | Auswahl lokaler oder externer Außentemperatur |
 | **2019 Bit 7 / 8** | Ausgang RO07 / RO08, jeweils 0 = aus, 1 = ein |

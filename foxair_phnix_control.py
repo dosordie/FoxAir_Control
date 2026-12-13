@@ -165,6 +165,8 @@ from core.update_checker import (
 )
 from core.foxair_phnix_core import (
     DEFAULT_BUS_ADDR,
+    USER_DIAG_END,
+    USER_DIAG_START,
     DecodedRegister,
     RegisterMap,
     WarmlinkSocketClient,
@@ -5823,9 +5825,23 @@ class MainWindow(QMainWindow):
         # These obsolete bundled descriptions were also copied into user files
         # when saving unrelated notes. Keep custom notes, but use the corrected
         # catalog text/source instead of importing the old known mistakes.
-        retired_status_descriptions = {
+        retired_descriptions = {
             "2016": "Solltemperatur wie 2013/2014, °C, Skalierung /10.",
             "2017": "0",
+            "1049": "Quelle Forum - Stimmt mit WarmeLink überein; ASM: A31, Celsius-Grenzwert max. 60°C / Fahrenheit-Behandlung",
+            "1050": "Quelle Forum - Stimmt mit WarmeLink überein; App: Electric Heater Delays Comp. On Time, Minuten",
+        }
+        retired_diag_descriptions = {
+            "Raw I/O-/Switch-Diagnosewort; Einzelbitsemantik offen.",
+            "Bekannte Codes 0, 1, 2, 3, 4 und 16; Klartextbedeutungen offen.",
+            "Weiteres Raw-I/O-Diagnosewort; Einzelbitsemantik offen.",
+            "Boolean aus internem Statusbit 7; Bedeutung offen.",
+            "Config-/Gerätevarianten-Diagnosewert; Bedeutung offen.",
+            "Gleiche Quelle wie MAIN:2047; raw / 10 °C. 0x7FFF bedeutet ungültig / nicht verfügbar.",
+            "Gleiche Quelle und bestätigte /100-m³/h-Skalierung wie MAIN:2077. 0x7FFF bedeutet nicht verfügbar / Sensor nicht vorhanden.",
+            "Gleicher RAW-Wert wie MAIN:2032; keine davon abweichende Zeiteinheit angenommen.",
+            "Engineering/DIAG digital I/O/status bitmap. Bekannte Quellbit-Zuordnungen sind im Bit-Mapping dokumentiert; übrige Bits offen.",
+            "Engineering/DIAG digital I/O/status bitmap. Quellbit- und Signalzuordnungen offen.",
         }
         for key, extra in getattr(self, "knowledge_defs", {}).items():
             if not isinstance(extra, dict):
@@ -5838,10 +5854,12 @@ class MainWindow(QMainWindow):
             base = defs.setdefault(skey, {})
             if not isinstance(base, dict):
                 continue
+            description = str(extra.get("description") or "")
+            is_retired = description == retired_descriptions.get(skey) or (
+                base.get("block") == "DIAG" and description in retired_diag_descriptions
+            )
             for field in ("description", "knowledge", "notes", "hint", "explanation", "default", "source", "source_app_video"):
-                if (skey in retired_status_descriptions
-                        and extra.get("description") == retired_status_descriptions[skey]
-                        and field in ("description", "source")):
+                if is_retired and field in ("description", "source"):
                     continue
                 if (base.get("audit_description") or "#212/#214" in base.get("source", "")) and field in ("description", "default", "source"):
                     continue
@@ -10278,6 +10296,9 @@ class MainWindow(QMainWindow):
         if is_virtual_register(addr):
             self._log("Virtuelle Unit-1-ID ist keine Modbus-Adresse; Quelle INV1:2099–2149 beobachten.")
             return None
+        if self.current_backend_key() == "warmlink_raw" and addr <= USER_DIAG_END and addr + quantity > USER_DIAG_START:
+            self._log("Diagnoseregister 6001–6090 sind über Modbus Standard erreichbar.")
+            return None
         if getattr(self._active_io_worker(), "identity_service_active", False):
             return None
         # fix11: Popup-/Parameter-Aktualisierungen am Display-Bus nicht mehr als
@@ -11064,6 +11085,9 @@ class MainWindow(QMainWindow):
     def open_register_quick_write(self, reg_no: int, slave_addr: int = DEFAULT_BUS_ADDR):
         if is_virtual_register(reg_no):
             self._log("Unit-1-Telemetrie ist nur lesend; Details stehen im Tooltip der Wertspalte.")
+            return
+        if USER_DIAG_START <= reg_no <= USER_DIAG_END and self.current_backend_key() != "display_modbus":
+            self._log("Diagnoseregister sind nur lesbar.")
             return
         # Display-Modbus: bekannte Parameterregister erst nach geladenem Paket öffnen,
         # damit aktueller Wert/Klartext nicht leer oder alt ist. Warmlink/Standard
@@ -12443,6 +12467,8 @@ class MainWindow(QMainWindow):
         # Aufrufer wie Restore und das manuelle Popup liefern bewusst RAW-Werte
         # und umgehen deshalb teilweise parse_register_write_value().
         addr = int(addr)
+        if USER_DIAG_START <= addr <= USER_DIAG_END and self.current_backend_key() != "display_modbus":
+            raise ValueError("Diagnoseregister sind nur lesbar.")
         info = self.regmap.get(addr)
         backends = (info.metadata or {}).get("write_backends")
         if backends and self.current_backend_key() not in backends:
