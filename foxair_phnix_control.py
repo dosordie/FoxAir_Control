@@ -5878,6 +5878,9 @@ class MainWindow(QMainWindow):
     def set_register_knowledge(self, reg_no: int, data: dict[str, Any]):
         reg_key = str(int(reg_no))
         clean = {}
+        effective_min = self.get_register_knowledge(reg_no).get("effective_min")
+        if isinstance(effective_min, dict):
+            clean["effective_min"] = effective_min
         for k, v in data.items():
             if k == "default_by_device" and isinstance(v, dict):
                 dv = {str(dk): str(dv) for dk, dv in v.items() if str(dv).strip()}
@@ -10844,10 +10847,16 @@ class MainWindow(QMainWindow):
                 return None
             return cloud_write_value_from_label(options, item)
 
+        unit = code_unit(cloud_code, self.cloud_overlay_by_reg.get(int(reg_no), {}).get("metadata"))
+        prompt = f"Register {reg_no} / Cloud-Code {cloud_code}:\nCloud-Wert eingeben ({unit}):"
+        if reg_no == 1050:
+            note = self.register_defs.get(str(reg_no), {}).get("knowledge", "")
+            if note:
+                prompt = f"{prompt}\n{note}"
         text, ok = QInputDialog.getText(
             self,
             "Wert per Cloud schreiben",
-            f"Register {reg_no} / Cloud-Code {cloud_code}:\nCloud-Wert eingeben ({code_unit(cloud_code, self.cloud_overlay_by_reg.get(int(reg_no), {}).get('metadata'))}):",
+            prompt,
             text=current_raw,
         )
         if not ok:

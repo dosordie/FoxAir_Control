@@ -33,6 +33,7 @@ def test_main_and_display_register_maps_do_not_overlap():
 
 
 def test_heater_minimum_is_documented_without_changing_raw_write_limits():
+    from cloud.warmlink_codes import code_name
     from core.foxair_phnix_core import RegisterMap, format_register_value, validate_register_write_value
 
     main, _display = _load_static_maps()
@@ -40,6 +41,7 @@ def test_heater_minimum_is_documented_without_changing_raw_write_limits():
     for address, code in {1049: "A31", 1050: "A32", 1063: "A33", 1031: "A35", 1032: "H18", 1173: "R35", 1231: "R45", 1126: "D21"}.items():
         entry = main[str(address)]
         assert entry["code"] == code and entry["name"].startswith("E-Heizer ")
+        assert code_name(code) == entry["name"]
         assert entry["description"] and knowledge[str(address)]["description"]
     assert main["1031"]["type"] == "TEMP05"
     assert knowledge["1050"]["effective_min"] == {"value": 10, "unit": "min", "firmware": "V3.5"}
