@@ -22,6 +22,8 @@ Bei **H25 = 1 oder 2** muss der passende Fühler auch wirklich angeschlossen und
 
 Wichtig: **H25 = 1** bewirkt nach der **V3.5-Firmwareanalyse** eine übergeordnete Raum-Heiz-/Kühlanforderung, **keine nachgewiesene proportionale Verschiebung des Heizwasser-Sollwerts**. Nach Freigabe wird die Verdichterfrequenz weiterhin über die Vorlauftemperatur T02 geregelt; ein Raumvergleich führt nicht zwangsläufig sofort zu einem Verdichterstart oder -stopp. Mehr dazu: [Speicherfühler und BT/RT-Raumfühler](speicherfuehler.md).
 
+**Besonderheit bei Vorlaufregelung (H25 = 0):** Nach einer normalen Taktpause kann sich die Einschaltdifferenz R04 auf die zuvor gespeicherte Rücklauftemperatur statt auf den Heizsollwert beziehen. Dadurch kann die Wärmepumpe später wieder starten als erwartet. Eine ausführliche Erklärung mit Rechenbeispielen findest du unter [Heizungshysterese und Takten](heizung_hysterese_takten.md).
+
 ## Feste Vorlauftemperatur oder Heizkurve?
 
 Es gibt zwei typische Möglichkeiten:
@@ -82,6 +84,7 @@ Wichtig ist, nach einer Änderung zu prüfen, ob die neuen Werte tatsächlich ü
 
 ## Weitere Einflussgrößen in V3.5
 
+- **Zusätzliche außentemperaturabhängige Sollwertbegrenzung:** Auch bei H36 = 0 kann die Firmware den Heizwassersollwert begrenzen. Die Außentemperatur-Grenzpunkte R29/R30/R32/R33 und die zugehörigen Wassertemperaturgrenzen R42–R44 bilden eine separate Begrenzungskurve. Diese ist nicht mit der normalen Heizkurve zu verwechseln. Bei gültigem lokalem Außentemperaturfühler kann sie den wirksamen Regelsollwert unter den berechneten Heizsollwert absenken. Im normalen Heizbetrieb lässt sich der Unterschied über MAIN 2017 (berechneter Heizsollwert) und MAIN 2013 (wirksamer Regelsollwert) nachvollziehen. Diese beiden Werte können deshalb auch bei fester Solltemperatur voneinander abweichen.
 - **R80 / 1464** und **R81 / 1465** können eine außentemperaturabhängige Heizabschaltung bewirken. R81 = 0 deaktiviert diese Funktion; ansonsten muss die Außentemperatur für die eingestellte Prüfzeit (Minuten) an bzw. über R80 liegen. Die Rückkehr wird bei R80 minus 3 K oder darunter ebenfalls zeitlich qualifiziert. Warmwasser bleibt grundsätzlich möglich.
 - **R84 / 1491** überspringt das Heizwasser-Sollwertzeitprogramm. Andere Zeitprogramme, Heizkurve und unabhängige Korrekturen bleiben wirksam.
 - Für Anlagen mit zwei Zonen gibt es eine eigene Heizkurve für Zone 2 (Z17). Details und Raumtemperaturkompensation: [Zonenregelung](zonenregelung.md).
@@ -96,7 +99,7 @@ Prüfe zunächst diese Punkte:
 4. **Soll-/Isttemperatur:** Welche Heizwassertemperatur soll die Wärmepumpe *aktuell* erreichen, und wie warm ist das Wasser tatsächlich?
 5. **Betriebszustand:** Ist Heizen überhaupt freigegeben, oder befindet sich die Wärmepumpe bereits in einer Wartephase, innerhalb ihrer Ein-/Ausschaltschwellen oder in einer Störung?
 
-Für einen übersichtlichen Test kann es helfen, vorübergehend **H25 = 0** zu wählen und die **AT-Entschädigung (H36 = 0)** auszuschalten. Mit einer geeigneten festen Vorlauftemperatur lässt sich dann leichter prüfen, ob die Wärmepumpe grundsätzlich erwartungsgemäß arbeitet. Anschließend kann die Heizkurve wieder aktiviert werden.
+Für einen übersichtlichen Test kann es helfen, vorübergehend **H25 = 0** zu wählen und die **AT-Entschädigung (H36 = 0)** auszuschalten. Mit einer geeigneten festen Vorlauftemperatur lässt sich dann leichter prüfen, ob die Wärmepumpe grundsätzlich erwartungsgemäß arbeitet. Dabei bleiben die zusätzliche Sollwertbegrenzung und die oben beschriebene Rücklaufreferenz bei H25 = 0 weiterhin wirksam. Anschließend kann die Heizkurve wieder aktiviert werden.
 
 ## Wie regelt die FoxAir anschließend ihre Leistung?
 
