@@ -30,6 +30,10 @@ def test_public_register_browser_preserves_packed_fields_and_diagnostics(tmp_pat
     assert 14 in rows[2034]["contact_unknown_polarity_bits"]
     assert rows[2034]["access"] == "Nur lesen"
     assert rows[1050]["knowledge"]["effective_min"]["value"] == 10
+    assert all(rows[register]["unit"] == "K" and rows[register]["access"] == "Lesen / Schreiben"
+               for register in (1160, 1161, 1174, 1175))
+    assert rows[2013]["name"] == "Wirksamer Regelsollwert"
+    assert rows[2017]["name"] == "Berechneter Heizwassersollwert"
     assert "write_min" not in rows[1050]
     assert rows[6020]["access"] == "Nur lesen"
     assert rows[6020]["interface"] == "direct_user_modbus"

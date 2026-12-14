@@ -2030,37 +2030,30 @@ WARMLINK_CLOUD_CODE_HINTS: dict[str, dict[str, object]] = {'1206': {'allow_code_
          'confidence': 'confirmed',
          'local_code': 'R04',
          'modbus_register': 1160,
-         'name': 'R04 / Sollwert',
          'note': 'Auto-confirmed by mapping export: cloud_code == local_code and value diff=0',
          'rangeEnd': '30',
          'rangeStart': '7',
-         'unit': '°C',
          'write_allowed': True},
  'R05': {'cloud_dataType': 'TEMP',
          'confidence': 'confirmed',
          'local_code': 'R05',
          'modbus_register': 1161,
-         'name': 'R05 / Sollwert',
          'note': 'Auto-confirmed by mapping export: cloud_code == local_code and value diff=0',
          'rangeEnd': '25',
          'rangeStart': '3',
-         'unit': '°C',
          'write_allowed': True},
  'R06': {'cloud_dataType': 'TEMP',
          'confidence': 'confirmed',
          'local_code': 'R06',
          'modbus_register': 1174,
-         'name': 'R06 / Sollwert',
          'note': 'Auto-confirmed by mapping export: cloud_code == local_code and value diff=0',
          'rangeEnd': '60',
          'rangeStart': '20',
-         'unit': '°C',
          'write_allowed': True},
  'R07': {'cloud_dataType': 'DIGI1',
          'confidence': 'confirmed',
          'local_code': 'R07',
          'modbus_register': 1175,
-         'name': 'R07 / Sollwert',
          'note': 'Auto-confirmed by mapping export: cloud_code == local_code and value diff=0',
          'rangeEnd': '100',
          'rangeStart': '0',
@@ -3508,8 +3501,11 @@ def code_name(code: str) -> str:
     from cloud.register_resolver import current_register_definitions, resolve_cloud_field
 
     info = merged_cloud_metadata(code)
-    if int(info.get("modbus_register") or 0) in (1122, 1123) or code in _V35_MAIN_READS:
-        definition = current_register_definitions().get(str(info["modbus_register"]), {})
+    register = info.get("modbus_register")
+    local = current_register_definitions().get(str(register), {})
+    if (register in (1122, 1123, 2014) or code in _V35_MAIN_READS
+            or (local.get("cloud_local_unit") and local.get("unit") == "K")):
+        definition = local
     else:
         definition = resolve_cloud_field(code, info)
     return str(definition.get("name") or info.get("name") or info.get("app_label_644") or code)

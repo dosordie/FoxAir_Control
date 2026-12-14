@@ -150,7 +150,9 @@ Ein separater Parameter zur dauerhaften Deaktivierung der gespeicherten Rücklau
 
 ### Tipp für FoxAir Control und Modbus
 
-Der wirksame Regelsollwert (MAIN 2013) und der berechnete Heizsollwert (MAIN 2017) können im normalen Heizbetrieb unterschiedlich sein. Die Schaltschwellen richten sich nach 2013, der Sollwert-Reset nach 2017. Vorlauf (2046), Rücklauf (2045) und Verdichterfrequenz (2072) helfen, den Temperaturverlauf nachzuvollziehen.
+Der [wirksame Regelsollwert (Register 2013)](register-browser.md?r=2013) und der [berechnete Heizwassersollwert (Register 2017)](register-browser.md?r=2017) können im normalen Heizbetrieb unterschiedlich sein. Die Schaltschwellen richten sich nach 2013. Eine ausreichend große Änderung von 2017 kann die gespeicherte Rücklaufreferenz zurücksetzen. Vorlauf (2046), Rücklauf (2045) und Verdichterfrequenz (2072) helfen, den Temperaturverlauf nachzuvollziehen.
+
+Im Registerbrowser findest du auch [R04 – Heizung Einschaltdifferenz](register-browser.md?r=1160), [R05 – Heizung Ausschaltdifferenz](register-browser.md?r=1161) und [H25 – Auswahl der Regeltemperatur](register-browser.md?r=1035).
 
 Die intern gespeicherte Rücklaufreferenz lässt sich bislang nicht direkt über ein bekanntes Modbus-Register auslesen.
 

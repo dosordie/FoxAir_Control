@@ -4169,8 +4169,8 @@ class WPControlDialog(QDialog):
         (2046, "Auslass / Vorlauf"),
         (2047, "WW-Tank"),
         (2077, "Durchfluss"),
-        (2013, "Solltemp. begrenzt"),
-        (2014, "Solltemp. AT-Komp."),
+        (2013, "Wirksamer Regelsollwert"),
+        (2014, "Betriebsabhängig gewählter Sollwert"),
     ]
 
     CLOUD_READ_REGISTERS = (1011, 1012, 1016, 2012, 1157, 1158, 1159, 1236, 2014, 2045, 2046, 2047, 2048, 2077)
@@ -4283,7 +4283,7 @@ class WPControlDialog(QDialog):
         self.target_spin.setDecimals(1)
         self.target_spin.setSingleStep(0.5)
         self.target_write_btn = QPushButton("passende Solltemp. schreiben")
-        controls.addWidget(QLabel("aktuelle Solltemp. 2013/2014:"), 2, 0)
+        controls.addWidget(QLabel("Aktuell angezeigter Sollwert:"), 2, 0)
         controls.addWidget(self.target_label, 2, 1)
         controls.addWidget(QLabel("neue Solltemp.:"), 3, 0)
         controls.addWidget(self.target_spin, 3, 1)
@@ -5831,6 +5831,16 @@ class MainWindow(QMainWindow):
             "1049": "Quelle Forum - Stimmt mit WarmeLink überein; ASM: A31, Celsius-Grenzwert max. 60°C / Fahrenheit-Behandlung",
             "1050": "Quelle Forum - Stimmt mit WarmeLink überein; App: Electric Heater Delays Comp. On Time, Minuten",
         }
+        retired_heating_descriptions = {
+            "2013": "V3.5: Gesondert aufbereiteter interner Regelsollwert aus 0x200164C8 +0x06, signed int16, RAW / 10 °C. Eigenes internes Feld; nicht pauschal identisch mit 2014/2016. Eine weitergehende Regelstufe oder Begrenzungssemantik ist nicht abschließend bewiesen.",
+            "2014": "V3.5: Betriebsabhängig ausgewählter Solltemperaturwert aus 0x200164C8 +0x56, signed int16, RAW / 10 °C. Je nach ausgewählter Betriebsart Heiz-, Warmwasser- oder Kühlsollwertpfad; echte Spiegelquelle von MAIN:2016. MAIN:2013 stammt aus einem anderen internen Feld.",
+            "2016": "V3.5: Betriebsabhängig ausgewählter Solltemperaturwert aus 0x200164C8 +0x56, signed int16, RAW / 10 °C. Identische Quelle wie MAIN:2014 (echter Spiegel), je nach Betriebsart Heiz-, Warmwasser- oder Kühlsollwertpfad. Nicht pauschal identisch mit MAIN:2013.",
+            "2017": "Ab V3.5: Effektiver berechneter Heiz-Wassersollwert aus Getter 0x0808261C, signed int16, RAW / 10 °C. Enthält wirksame Regelkorrekturen, Heizkurven-/Timerpfade und die normale Heiztemperaturbegrenzung (R10/R11). Wird unabhängig davon berechnet, ob Heizen aktuell aktiv ist; nicht in jeder Betriebsart mit einem aktuell aktiven Vorlaufsollwert gleichzusetzen. Statuspuffer 0x20012790 +0x840; 0x820 + 2*(2017-2001). Ersetzt die ungültige frühere Zuordnung MAIN:1557. In V3.3 reserviert/unbenutzt.",
+            "1160": "0 bis 10°C",
+            "1161": "0 bis 10°C",
+            "1174": "0,0 bis 10,0°C",
+            "1175": "0,0 bis 10,0°C",
+        }
         retired_diag_descriptions = {
             "Raw I/O-/Switch-Diagnosewort; Einzelbitsemantik offen.",
             "Bekannte Codes 0, 1, 2, 3, 4 und 16; Klartextbedeutungen offen.",
@@ -5855,7 +5865,7 @@ class MainWindow(QMainWindow):
             if not isinstance(base, dict):
                 continue
             description = str(extra.get("description") or "")
-            is_retired = description == retired_descriptions.get(skey) or (
+            is_retired = description in (retired_descriptions.get(skey), retired_heating_descriptions.get(skey)) or (
                 base.get("block") == "DIAG" and description in retired_diag_descriptions
             )
             for field in ("description", "knowledge", "notes", "hint", "explanation", "default", "source", "source_app_video"):
@@ -7118,6 +7128,8 @@ class MainWindow(QMainWindow):
         scale = self._write_scale_for_dtype(dtype)
         if scale is None:
             return ""
+        if info and (info.metadata or {}).get("unit") == "K":
+            return "Temperaturdifferenz in K"
         return f"{dtype}: Benutzerwert, raw×{scale}"
 
     def _parse_decimal_text(self, text: str) -> Decimal:

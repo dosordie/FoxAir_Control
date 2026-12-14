@@ -109,7 +109,7 @@ def test_8803_selection_and_zone_reserve_semantics_are_explicit():
 
 def test_effective_heating_status_replaces_invalid_1557_and_keeps_sources_separate():
     item = DEFS['2017']
-    assert item['name'] == 'Effektiver Heiz-Wassersollwert'
+    assert item['name'] == 'Berechneter Heizwassersollwert'
     assert item['firmware'] == 'V3.5+'
     assert item['mode'] == 'read' and item['function'] == '03'
     assert item['write_allowed'] is False and item['signed'] is True
@@ -119,14 +119,13 @@ def test_effective_heating_status_replaces_invalid_1557_and_keeps_sources_separa
     assert '1557' not in DEFS and '1557' not in KNOWLEDGE
     assert 1557 not in REGMAP.items
     assert {8791, 8794}.isdisjoint(REGMAP.items)
-    assert '+0x06' in DEFS['2013']['description']
-    assert 'nicht abschließend bewiesen' in DEFS['2013']['description']
-    for reg in (2014, 2016):
-        text = DEFS[str(reg)]['description']
-        assert all(fragment in text for fragment in ('+0x56', 'Heiz-', 'Warmwasser-', 'Kühlsollwertpfad'))
-    assert DEFS['2013']['name'] == 'Temperaturwert nach Begrenzung'
-    assert DEFS['2014']['name'] == 'Temperaturwert nach Wetterkompensation während des Heizens'
-    assert DEFS['2016']['name'] == 'Solltemperatur wie 2014'
+    assert 'R04 und R05' in DEFS['2013']['description']
+    assert 'unabhängig von H36' in DEFS['2013']['description']
+    assert 'Register 2016 spiegelt denselben Wert' in DEFS['2014']['description']
+    assert 'Wert aus Register 2014' in DEFS['2016']['description']
+    assert DEFS['2013']['name'] == 'Wirksamer Regelsollwert'
+    assert DEFS['2014']['name'] == 'Betriebsabhängig gewählter Sollwert'
+    assert DEFS['2016']['name'] == 'Betriebsabhängig gewählter Sollwert (Spiegel)'
 
 
 def test_loaded_knowledge_does_not_restore_stale_status_descriptions():
@@ -136,6 +135,29 @@ def test_loaded_knowledge_does_not_restore_stale_status_descriptions():
     assert '1557' not in loaded
     for reg in ('2013', '2014', '2016', '2017'):
         assert loaded[reg]['description'] == DEFS[reg]['description']
+
+
+@pytest.mark.parametrize('reg,code,name', [
+    (1160, 'R04', 'Heizung Einschaltdifferenz'),
+    (1161, 'R05', 'Heizung Ausschaltdifferenz'),
+    (1174, 'R06', 'Kühlung Einschaltdifferenz'),
+    (1175, 'R07', 'Kühlung Ausschaltdifferenz'),
+])
+def test_hysteresis_keeps_encoding_write_access_and_displays_kelvin(window, reg, code, name):
+    from cloud.cloud_write_helpers import cloud_code_for_register
+    from cloud.warmlink_codes import cloud_hint, code_name
+    from cloud.warmlink_value_translator import translate_cloud_value
+
+    definition = DEFS[str(reg)]
+    assert (definition['code'], definition['name'], definition['unit'], definition['type']) == (code, name, 'K', 'TEMP1')
+    assert definition['function'] == '03/16' and definition['mode'] == 'r/w'
+    assert code_name(code) == name and cloud_code_for_register(reg, require_write_allowed=True) == code
+    assert decoded_response(reg, 20).display_value == '2.0 K'
+    assert window._write_scale_hint(reg) == 'Temperaturdifferenz in K'
+    assert window.parse_register_write_value(reg, '2,0') == 20
+    assert window.parse_register_write_value(reg, '-1,5') == -15
+    translated = translate_cloud_value(code, '2.0', definition, cloud_hint(code), {'unit': '°C'})
+    assert translated.raw == 2 and translated.display == '2 K'
 
 
 @pytest.mark.parametrize('reg,text,expected', [(8802, '-1.5', 0xFFF1), (8803, '-1,5', 0xFFF1),
