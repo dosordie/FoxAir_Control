@@ -553,8 +553,9 @@
       "2": "Puffertanktemperatur",
       "3": "Einlasswassertemperatur"
     },
-    "description": "Zentrale Istwertquelle: 0 T02, 1 lokaler BT-Raumfühler, 2 Puffer/T07, 3 T01. Die Zonenfühler 2160–2162 und der Taupunktsensor DP4 sind separate Quellen. H25=2 aktiviert in den Heizmodi 1/3 die Z22-Pufferverriegelung der Zonenpumpen.",
-    "audit_description": true
+    "description": "Wählt die Regeltemperatur: 0 Vorlauf (normalerweise T02, bei H30 = 1 gegebenenfalls T41), 1 Raumfühler für die Heiz-/Kühlanforderung, 2 Puffer (T07), 3 aktueller Rücklauf (T01). Bei Vorlaufregelung kann sich R04 nach Erreichen der oberen Temperaturschwelle auf den gespeicherten Rücklauf beziehen. Bei Puffer- oder Rücklaufregelung gilt im normalen Heizbetrieb der wirksame Sollwert als Bezug. Die Zonenfühler und der Taupunktsensor sind eigene Quellen. Bei Pufferregelung kann Z22 in den Heizmodi 1 und 3 die Zonenpumpen sperren.",
+    "audit_description": true,
+    "notes": "Siehe FAQ „Warum taktet die FoxAir?“ und „Heizungsregelung und Heizkurve“."
   },
   "1036": {
     "app_label": "Indoor Unit Type",
@@ -2124,9 +2125,13 @@
     "function": "03/16",
     "last_review": "v0.2.32 video 2026-06-14",
     "mode": "r/w",
-    "name": "Heizung Einschalt-Rücklaufdifferenz",
+    "name": "Heizung Einschaltdifferenz",
     "type": "TEMP1",
-    "unit": "°C"
+    "unit": "K",
+    "cloud_local_unit": true,
+    "description": "Legt im normalen Heizbetrieb fest, wie weit die Regeltemperatur unter die Bezugstemperatur fallen muss. Bei Vorlaufregelung (H25 = 0) ist der Bezug zunächst der wirksame Sollwert (Register 2013). Nach Erreichen der oberen Temperaturschwelle gilt die gespeicherte Rücklauftemperatur T01 als Bezug. Weitere Freigaben gelten.",
+    "notes": "Siehe FAQ „Warum taktet die FoxAir?“ und „Heizungsregelung und Heizkurve“.",
+    "knowledge": "Ein normaler Verdichterneustart löscht die Rücklaufreferenz nicht. Geräte-AUS, Neustart der Steuerung, Wechsel von H25, Heiz-/Kühlrichtung oder Warmwasserseite und eine Änderung des berechneten Heizwassersollwerts (Register 2017) um mindestens 1,1 K gegenüber dem zuletzt gemerkten Sollwert können sie zurücksetzen."
   },
   "1161": {
     "app_current_video_value": "3.5 °C",
@@ -2136,9 +2141,12 @@
     "function": "03/16",
     "last_review": "v0.2.32 video 2026-06-14",
     "mode": "r/w",
-    "name": "Heizung Standby-/Abschalt-Temperaturdifferenz",
+    "name": "Heizung Ausschaltdifferenz",
     "type": "TEMP1",
-    "unit": "°C"
+    "unit": "K",
+    "cloud_local_unit": true,
+    "description": "Legt die obere Temperaturschwelle im normalen Heizbetrieb fest. Sie liegt um diese Differenz über dem wirksamen Sollwert (Register 2013). Bei Vorlaufregelung aktualisiert jede Auswertung ab dieser Schwelle die Rücklaufreferenz T01, auch wenn der Verdichter noch läuft.",
+    "notes": "Siehe FAQ „Warum taktet die FoxAir?“ und „Heizungsregelung und Heizkurve“."
   },
   "1162": {
     "app_current_video_value": "10.0 °C",
@@ -2313,9 +2321,11 @@
     "function": "03/16",
     "last_review": "v0.2.32 video 2026-06-14",
     "mode": "r/w",
-    "name": "Kühlung Einschalt-Rücklaufdifferenz",
+    "name": "Kühlung Einschaltdifferenz",
     "type": "TEMP1",
-    "unit": "°C"
+    "unit": "K",
+    "cloud_local_unit": true,
+    "description": "Temperaturdifferenz für die Einschaltanforderung im Kühlbetrieb. Die Auswertung hängt von der gewählten Regelungsart ab."
   },
   "1175": {
     "app_current_video_value": "1.0 °C",
@@ -2325,9 +2335,11 @@
     "function": "03/16",
     "last_review": "v0.2.32 video 2026-06-14",
     "mode": "r/w",
-    "name": "Kühlung Standby-/Abschalt-Temperaturdifferenz",
+    "name": "Kühlung Ausschaltdifferenz",
     "type": "TEMP1",
-    "unit": "°C"
+    "unit": "K",
+    "cloud_local_unit": true,
+    "description": "Temperaturdifferenz für die Abschaltanforderung im Kühlbetrieb. Die Auswertung hängt von der gewählten Regelungsart ab."
   },
   "1176": {
     "app_current_video_value": "15.0 °C",
@@ -4980,20 +4992,23 @@
   "2013": {
     "function": "16",
     "mode": "read",
-    "name": "Temperaturwert nach Begrenzung",
+    "name": "Wirksamer Regelsollwert",
     "type": "TEMP1",
     "app_label_goheating_pro": "Compensate Limit Temp",
     "app_label_source_goheating_pro": "GoHeating Pro Android 1.0.0 test curve; OEM string only, not a live measurement (#180)",
-    "description": "V3.5: Gesondert aufbereiteter interner Regelsollwert aus 0x200164C8 +0x06, signed int16, RAW / 10 °C. Eigenes internes Feld; nicht pauschal identisch mit 2014/2016. Eine weitergehende Regelstufe oder Begrenzungssemantik ist nicht abschließend bewiesen.",
-    "source": "Abgeschlossene GL9 Mainboard-V3.5-Firmwareanalyse; Status 0x0806C504–0x0806C558; Korrekturauswahl 0x08089E60–0x0808A046"
+    "description": "Der Wert hängt von der Betriebsart ab. Im normalen Heizbetrieb zeigt er den Sollwert nach der zusätzlichen außentemperaturabhängigen Begrenzung. Er ist der Sollwertbezug für die Schaltschwellen von R04 und R05. Die Begrenzung über R29/R30/R32/R33 und R42–R44 kann unabhängig von H36 wirken.",
+    "source": "Abgeschlossene GL9 Mainboard-V3.5-Firmwareanalyse; Status 0x0806C504–0x0806C558; Korrekturauswahl 0x08089E60–0x0808A046",
+    "notes": "Siehe FAQ „Warum taktet die FoxAir?“ und „Heizungsregelung und Heizkurve“.",
+    "unit": "°C"
   },
   "2014": {
     "function": "16",
     "mode": "read",
-    "name": "Temperaturwert nach Wetterkompensation während des Heizens",
+    "name": "Betriebsabhängig gewählter Sollwert",
     "type": "TEMP1",
-    "description": "V3.5: Betriebsabhängig ausgewählter Solltemperaturwert aus 0x200164C8 +0x56, signed int16, RAW / 10 °C. Je nach ausgewählter Betriebsart Heiz-, Warmwasser- oder Kühlsollwertpfad; echte Spiegelquelle von MAIN:2016. MAIN:2013 stammt aus einem anderen internen Feld.",
-    "source": "Abgeschlossene GL9 Mainboard-V3.5-Firmwareanalyse; Status 0x0806C504–0x0806C558; Korrekturauswahl 0x08089E60–0x0808A046"
+    "description": "Zeigt den für Heizen, Warmwasser oder Kühlen gewählten Sollwert. Register 2016 spiegelt denselben Wert. Der wirksame Regelsollwert in Register 2013 stammt aus einer eigenen Regelstufe.",
+    "source": "Abgeschlossene GL9 Mainboard-V3.5-Firmwareanalyse; Status 0x0806C504–0x0806C558; Korrekturauswahl 0x08089E60–0x0808A046",
+    "unit": "°C"
   },
   "2015": {
     "function": "16",
@@ -5008,27 +5023,27 @@
   "2016": {
     "function": "16",
     "mode": "read",
-    "name": "Solltemperatur wie 2014",
+    "name": "Betriebsabhängig gewählter Sollwert (Spiegel)",
     "type": "TEMP1",
     "unit": "°C",
-    "notes": "Skalierung /10 wie 2014; 2013 ist ein gesondert aufbereiteter Regelsollwert.",
-    "description": "V3.5: Betriebsabhängig ausgewählter Solltemperaturwert aus 0x200164C8 +0x56, signed int16, RAW / 10 °C. Identische Quelle wie MAIN:2014 (echter Spiegel), je nach Betriebsart Heiz-, Warmwasser- oder Kühlsollwertpfad. Nicht pauschal identisch mit MAIN:2013.",
+    "description": "Spiegelt den Wert aus Register 2014. Abhängig von der Betriebsart kann er sich auf Heizen, Warmwasser oder Kühlen beziehen.",
     "source": "Abgeschlossene GL9 Mainboard-V3.5-Firmwareanalyse; Status 0x0806C504–0x0806C558; Korrekturauswahl 0x08089E60–0x0808A046"
   },
   "2017": {
     "function": "03",
     "mode": "read",
-    "name": "Effektiver Heiz-Wassersollwert",
+    "name": "Berechneter Heizwassersollwert",
     "type": "TEMP1",
     "unit": "°C",
     "firmware": "V3.5+",
-    "description": "Ab V3.5: Effektiver berechneter Heiz-Wassersollwert aus Getter 0x0808261C, signed int16, RAW / 10 °C. Enthält wirksame Regelkorrekturen, Heizkurven-/Timerpfade und die normale Heiztemperaturbegrenzung (R10/R11). Wird unabhängig davon berechnet, ob Heizen aktuell aktiv ist; nicht in jeder Betriebsart mit einem aktuell aktiven Vorlaufsollwert gleichzusetzen. Statuspuffer 0x20012790 +0x840; 0x820 + 2*(2017-2001). Ersetzt die ungültige frühere Zuordnung MAIN:1557. In V3.3 reserviert/unbenutzt.",
+    "description": "Zeigt den berechneten Heizwassersollwert mit Heizkurve, Zeitprogramm und den normalen Heizgrenzen R10/R11. Die zusätzliche außentemperaturabhängige Begrenzung folgt danach. Dieser Sollwert wird unabhängig von der aktuellen Betriebsart berechnet. Seine Änderung gegenüber dem intern gemerkten Sollwert kann die Rücklaufreferenz zurücksetzen.",
     "source": "Abgeschlossene GL9 Mainboard-V3.5-Firmwareanalyse; Status 0x0806C504–0x0806C558; Korrekturauswahl 0x08089E60–0x0808A046",
     "signed": true,
     "raw_format": "int16 / 10 °C",
     "write_allowed": false,
     "getter": "0x0808261C",
-    "status_buffer_offset": "0x840"
+    "status_buffer_offset": "0x840",
+    "notes": "Siehe FAQ „Warum taktet die FoxAir?“ und „Heizungsregelung und Heizkurve“."
   },
   "2018": {
     "function": "03",
