@@ -9,7 +9,7 @@ Das Typenschild nennt die genaue Modellbezeichnung. Im GreenLine-Handbuch sind *
 - [Schaltplan GreenLine, dreiphasige Ausführung · PNG](assets/schaltplan/foxair-greenline-schaltplan-3-phasig-de.png)
 - [Mainboard PC4003 mit Klemmenbezeichnungen · PNG](assets/schaltplan/foxair-gl9-mainboard-pc4003-de.png)
 
-> Arbeiten an elektrischen Anschlüssen und im geöffneten Elektrofach gehören in die Hände einer Elektrofachkraft. Sie schaltet das Gerät vor der Arbeit spannungsfrei. [FoxAir-Installationshandbuch, Sicherheitshinweise](https://www.kontaktuj.pl/file/12523/_.pdf#page=4)
+> Arbeiten an elektrischen Anschlüssen und im geöffneten Elektrofach gehören in die Hände einer Elektrofachkraft. Sie schaltet das Gerät vor der Arbeit spannungsfrei.
 
 ## Schaltplan und Explosionszeichnung der GL‑9‑1
 
@@ -31,8 +31,9 @@ Bei **E032** stehen der mechanische Durchflussschalter und der tatsächliche Was
 
 ## Welche Bauteile zeigt die Explosionszeichnung?
 
-Die Positionsnummern entsprechen der Explosionszeichnung. Die Nummern 37 und 39 sind in der Vorlage unbelegt.
-
+<details class="foxair-parts-details">
+<summary>Bauteilliste anzeigen (57 Positionen)</summary>
+<p>Die Positionsnummern entsprechen der Explosionszeichnung. Die Nummern 37 und 39 sind in der Vorlage unbelegt.</p>
 <div class="foxair-parts-grid">
   <table class="foxair-parts-table">
     <caption>Positionen 1–29</caption>
@@ -108,6 +109,7 @@ Die Positionsnummern entsprechen der Explosionszeichnung. Die Nummern 37 und 39 
     </tbody>
   </table>
 </div>
+</details>
 
 ## Wo ist der Modbus-Anschluss am Mainboard?
 
@@ -138,16 +140,3 @@ Im Schaltplan stehen **RO04**, **RO05** usw. an der Hauptplatine. Kennzeichnunge
 | RO15 | Pumpe Zone 2 |
 
 **H40** legt die Funktion des Pumpenausgangs **K5** fest. Je nach Einstellung arbeitet er als Ausgang für die Warmwasserpumpe, für die Warmwasser-Zirkulationspumpe oder als Ausschaltsignal beim Abtauen. [Relaisausgänge](relais_ausgaenge.md)
-
-## Was bedeuten die wichtigsten Fühlerkürzel?
-
-| Kürzel im Plan | Bedeutung |
-| --- | --- |
-| IT / OT | Fühler am Wassereintritt (Rücklauf) / Wasseraustritt (Vorlauf) |
-| CT | Verdampferfühler am luftseitigen Lamellenwärmetauscher |
-| AFT | Frostschutzfühler |
-| ET / SUT | Heißgas- / Sauggastemperaturfühler |
-| AT | Außentemperaturfühler |
-| BT / TT | Pufferspeicherfühler / Speichertemperaturfühler |
-
-[Schaltplan mit deutscher Legende](assets/schaltplan/foxair-gl9-schaltplan-1-phasig-de.png) · [Speicherfühler für Warmwasser und Puffer](speicherfuehler.md) · [Abtauen und Frostschutz](abtauen_frostschutz.md)
