@@ -8,6 +8,8 @@ Die folgende Zuordnung wurde für das in der FoxAir GL9 verwendete Mainboard anh
 
 ## Belegung der Relaisausgänge
 
+Die Lage der Ausgänge und die Zuordnung zu den K-Bezeichnungen findest du bei den [Schaltplänen und Bauteilen](schaltplan-und-komponenten.md#welches-relais-macht-was).
+
 | Relais | Funktion | Modbus-Rückmeldung |
 |---|---|---|
 | **RO01** | **Alarm / Sammelstörung** | **2019 Bit 10 / O011** |

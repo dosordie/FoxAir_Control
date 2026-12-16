@@ -46,6 +46,8 @@ Wenn der externe Fühler aktiviert, aber defekt oder nicht angeschlossen ist, ka
 
 ## Die Durchflussfehler im Detail
 
+Die [Schaltplan-FAQ zum Durchflussschalter](schaltplan-und-komponenten.md#wo-sitzt-der-durchflussschalter) zeigt seine Position im Gerät und seinen Anschluss am Mainboard.
+
 **E030, E032 und E035 sind unterschiedliche Überwachungen.** E032 gehört zum mechanischen Durchflussschalter **S3**. Bei E030 und E035 bewertet die Steuerung zusätzlich den Wasserdurchfluss.
 
 | | **E030** | **E032** | **E035** |

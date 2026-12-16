@@ -11,6 +11,8 @@ Am Klemmfeld des Außengeräts ist der externe Modbus mit folgenden Klemmen beze
 - **485_A2** = RS485 A
 - **485_B2** = RS485 B
 
+Die Position von JP5 am Mainboard und die Nummern am Benutzer-Klemmfeld zeigt die [Schaltplan-FAQ](schaltplan-und-komponenten.md#wo-ist-der-modbus-anschluss-am-mainboard).
+
 Der Modbus-Master bzw. USB-RS485-Adapter wird direkt an diese beiden Klemmen angeschlossen.
 
 > Vor Arbeiten am Klemmfeld die Wärmepumpe spannungsfrei schalten.
