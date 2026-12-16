@@ -6,19 +6,19 @@ Für eine regelbare Umwälzpumpe muss diese Steuerleitung auf den vorgesehenen P
 
 ## Was muss umgeklemmt werden?
 
-Bei der bebilderten GL‑9‑1 ist der **braune Draht mit Kennzeichnung 29** die PWM-Steuerleitung. Nur diese eindeutig zugeordnete Leitung wechselt von **GND** auf **P1-DO**. Der blaue Masseleiter bleibt auf **GND**. [GL‑9‑1-Schaltplan und Mainboard](schaltplan-und-komponenten.md) · [Praxisbericht zu Ader 29 im Photovoltaikforum](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?pageNo=13#post4387201)
+Bei der bebilderten GL‑9‑1 ist der **braune Draht** die PWM-Steuerleitung. Im Schaltplan trägt diese Leitung die Referenznummer **29**. Nur diese eindeutig zugeordnete Leitung wechselt von **GND** auf **P1-DO**. Der blaue Masseleiter bleibt auf **GND**. [GL‑9‑1-Schaltplan und Mainboard](schaltplan-und-komponenten.md) · [Praxisbericht zur braunen Ader im Photovoltaikforum](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?pageNo=13#post4387201)
 
-### Graue oder nummerierte Adern
+### Braune und nummerierte graue Adern { #graue-oder-nummerierte-adern }
 
-Auch bei GL‑9-Geräten wurden graue Adern beschrieben. Je nach Ausführung können zwei graue Leitungen ab Werk auf Masse liegen. Vor dem Umklemmen muss eine Elektrofachkraft die PWM-Steuerleitung anhand des Plans zum konkreten Gerät und der Belegung am Pumpenstecker eindeutig identifizieren. Die Lage in der Klemmenreihe, die Farbe oder die Nummer allein reichen dafür nicht aus. [Diskussion zur GL‑9 mit grauen Leitungen](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?postID=4904323#post4904323)
+Neben der Ausführung mit brauner PWM-Ader gibt es Geräte mit grauen Leitungen und aufgedruckten Nummern. Bei Ausführungen mit grauen Leitungen können ab Werk zwei davon auf Masse liegen. Vor dem Umklemmen muss eine Elektrofachkraft die PWM-Steuerleitung anhand des Plans zum konkreten Gerät und der Belegung am Pumpenstecker eindeutig identifizieren. Die Lage in der Klemmenreihe, die Farbe oder die Nummer allein reichen dafür nicht aus. [Diskussion zur GL‑9 mit grauen Leitungen](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?postID=4904323#post4904323)
 
 | Ader | Gerät und Befund |
 | --- | --- |
-| **29, braun** | Bei der abgebildeten **GL‑9‑1** reagierte die Pumpe nach dem Umklemmen auf P1-DO auf die Drehzahlvorgabe. [Praxisbericht](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?postID=4387201#post4387201) |
-| **31, grau** | Bei einer **BL‑8‑1** mit grauen Adern reagierte die Pumpe nach dem Umklemmen auf P1-DO auf manuelle Änderungen von P10. [Modell und Adernummer](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?postID=4960302#post4960302) · [Bestätigung des P10-Tests](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?postID=4960735#post4960735) |
+| **Braun, ohne Nummernaufdruck** | Bei der abgebildeten **GL‑9‑1** reagierte die Pumpe nach dem Umklemmen auf P1-DO auf die Drehzahlvorgabe. [Praxisbericht](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?postID=4387201#post4387201) |
+| **Grau, Aufdruck 31** | Bei einer **BL‑8‑1** mit grauen Adern reagierte die Pumpe nach dem Umklemmen auf P1-DO auf manuelle Änderungen von P10. [Modell und Adernummer](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?postID=4960302#post4960302) · [Bestätigung des P10-Tests](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?postID=4960735#post4960735) |
 | **30** | Bei einem weiteren Gerät wurde die Nummer 30 gemeldet. Die genaue Geräteausführung und ein Funktionstest der Zuordnung bleiben im Beitrag offen. [Beobachtung aus dem Forum](https://www.photovoltaikforum.com/thread/242531-foxair-w%C3%A4rmepumpen-erfahrungen-meinungen-tipps/?postID=4960427#post4960427) |
 
-Das Foto zeigt die GL‑9‑1 mit brauner Ader 29 nach dem Umklemmen.
+Das Foto zeigt die braune PWM-Ader der GL‑9‑1 nach dem Umklemmen.
 
 ![PWM-Anschluss der Umwälzpumpe](../images/UP_PWM_umklemmen.jpg)
 

@@ -143,3 +143,41 @@ body {
     font-size: 0.66rem;
   }
 }
+
+/* Kompakte Teileliste in zwei Spalten bei ausreichender Breite. */
+.foxair-parts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+  align-items: start;
+  gap: 0.6rem;
+  margin: 0.75em 0;
+}
+
+.md-typeset .foxair-parts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.66rem;
+  line-height: 1.3;
+}
+
+.foxair-parts-table caption {
+  padding: 0 0 0.3rem;
+  text-align: left;
+  font-weight: 600;
+}
+
+.foxair-parts-table th,
+.foxair-parts-table td {
+  padding: 0.28rem 0.3rem;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+  text-align: left;
+  vertical-align: top;
+}
+
+.foxair-parts-table thead {
+  background: var(--md-default-fg-color--lightest);
+}
+
+.foxair-parts-table td:last-child {
+  white-space: nowrap;
+}
