@@ -49,7 +49,18 @@ Im Forum werden dafür unter anderem 230-V-Ventile eingesetzt. Entscheidend ist,
 
 Beim Anschluss unbedingt den Schaltplan der konkreten Geräteversion beachten – insbesondere bevor 230 V auf einen Ausgang oder Ventilantrieb gelegt werden.
 
-**P17 / 1476 (V3.5):** Wartezeit von 5–60 Sekunden für eine stabile Stellung des elektrischen Umschaltventilausgangs vor dem Einschaltpfad der Pumpe. Der Standardwert beträgt 5 Sekunden. Die separate Verdichter-Stoppsequenz bleibt bestehen.
+Mit **H20 / Register 1033 (3-Way Valve Polarity)** kannst du die Schaltlogik des 3-Wege-Ventils an dessen Einbaurichtung anpassen.
+
+| H20 | Einstellung in der App | Ventilausgang bei Warmwasserbereitung |
+| ---: | --- | --- |
+| **0** | Hot Water-ON | EIN |
+| **1** | Hot Water-OFF | AUS |
+
+Wenn dein Ventil beim Heizen zum Warmwasserspeicher und bei der Warmwasserbereitung zum Heizkreis umschaltet, kannst du die Schaltlogik mit H20 umkehren. Steht H20 auf 0, stellst du ihn auf 1 (oder umgekehrt). Kontrolliere anschließend, ob der Wasserstrom in beiden Betriebsarten zum richtigen Ziel geleitet wird. Die Einstellung gilt auch, wenn du deine Wärmepumpe über Homey steuerst.
+
+**P17 / Register 1476 (V3.5)** stellt ein, wie lange die Steuerung nach der Ansteuerung des Ventils auf dessen Umschaltung wartet, bevor sie den Pumpenstart freigibt. Die Wartezeit ist von 5 bis 60 Sekunden einstellbar. Der Standardwert beträgt 5 Sekunden.
+
+Der Verdichter stoppt leider trotzdem beim Umschalten in den Warmwasserbetrieb und beim Zurückschalten in den Heizbetrieb.
 
 ## Was passiert bei Warmwasseranforderung?
 
