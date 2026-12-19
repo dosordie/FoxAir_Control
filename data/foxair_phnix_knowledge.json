@@ -566,7 +566,7 @@
   },
   "1086": {
     "default": "0",
-    "description": "Ältere Display-FW: 243EH = ob Timer-Stummschaltung aktiviert ist.",
+    "description": "Aktiviert die Stummschaltung per Timer. In der älteren Display-Firmware V1.3 ist dafür 0x243E dokumentiert.",
     "source": "ASM DEMONS.ASM"
   },
   "1087": {
@@ -1051,8 +1051,9 @@
   },
   "1136": {
     "default": "0",
-    "description": "Z16 / Mischventil Regel-I (DIGI5 laut ASM-Kommentar). Nicht mit H36 / Register 1236 verwechseln.",
-    "source": "ASM/Altbestand; Z16-App-Zuordnung aus Video nicht bestätigt, da App Z16 nicht setzbar war"
+    "description": "Einstellung für den I-Anteil der Mischventilregelung.",
+    "source": "ASM/Altbestand; Z16-App-Zuordnung aus Video nicht bestätigt, da App Z16 nicht setzbar war",
+    "notes": "Laut Kommentar zur Firmware verwendet der Parameter das Format DIGI5. H36 (Register 1236) steuert die Heizkurve separat."
   },
   "1137": {
     "default": "100",
@@ -2206,10 +2207,8 @@
   },
   "1356": {
     "default": "4",
-    "description": "H42 Einschalt-Außentemperatur Gehaeusewannenheizung. D30/1437 wirkt erst, wenn AT kleiner als H42/1356 ist. H42 Einheit °C.",
-    "notes": "Text korrigiert: der Bezug ist D30/1437, nicht ein unklarer H..-Minutenwert.",
-    "source": "User correction 2026-06-19 + Firmware-Reverse-Engineering",
-    "knowledge": "MAIN 1356 wird direkt mit dem lokalen T04 verglichen; Abschaltung mit ungefähr +2,0 K Hysterese."
+    "description": "Legt die Außentemperaturschwelle für die Gehäusewannenheizung fest. Der Nachlauf nach dem Abtauen (D30, Register 1437) wird freigegeben, wenn der lokale Außenfühler T04 weniger als H42 misst. Beim Abschalten gilt eine Hysterese von etwa 2 K.",
+    "source": "User correction 2026-06-19 + Firmware-Reverse-Engineering"
   },
   "1357": {
     "default": "2.0°C",
@@ -2371,10 +2370,9 @@
     }
   },
   "1437": {
-    "description": "D30 Gehaeusewannenheizung / Button Heater Delays OFF Time after Defrost. Einheit: Minuten.",
-    "notes": "Sicher bestätigt: 1437 ist D30, nicht P15. Einheit sicher: Minuten. Erst wirksam, wenn AT kleiner H42/1356 ist.",
-    "source": "User confirmed 2026-06-14; live system use + Firmware-Reverse-Engineering",
-    "knowledge": "D30 gehört zum Nachlaufpfad des realen GPIO-Ausgangs PD8. H42 erteilt die Freigabe anhand des lokalen T04. Die vollständige Timer-/Zustandslogik bleibt zu erforschen."
+    "description": "Bestimmt die Nachlaufzeit der Gehäusewannenheizung nach dem Abtauen in Minuten. Die Freigabe über H42 (Register 1356) richtet sich nach dem lokalen Außenfühler T04. D30 gehört zum Nachlaufpfad des Ausgangs PD8. Einzelheiten zur Timer- und Zustandslogik sind noch offen.",
+    "notes": "Die Zuordnung zu Register 1437 wurde im Betrieb bestätigt.",
+    "source": "User confirmed 2026-06-14; live system use + Firmware-Reverse-Engineering"
   },
   "1438": {
     "default": "1.0",
@@ -2429,7 +2427,7 @@
     "source": "Live beobachtet + Display-Firmware Paketlogik"
   },
   "1463": {
-    "description": "FW 3.4 wählt mit 0 den normalen/internen Außentemperaturfühler T04 und mit 1 den externen Außentemperaturfühler. Bei ungültigem Messwert beziehungsweise offenem/fehlerhaftem externem Fühler fällt die Regelung auf T04 zurück.",
+    "description": "FW 3.4: Wählt den Außentemperaturfühler. Bei 0 wird der normale/interne T04 verwendet. Bei 1 wird der neue externe AT-Eingang verwendet; ist sein Messwert ungültig oder der Fühler offen/fehlerhaft, fällt die Regelung auf T04 zurück.",
     "source": "Reverse Engineering GL9 Firmware V3.4 + Live-Test"
   },
   "1464": {

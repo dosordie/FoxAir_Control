@@ -80,7 +80,7 @@ def test_followup_tabs_and_separate_tcp_profile(window):
     offsets = {item["reg"]: item["display_code"] for item in parameters._items}
     assert offsets[1212] == "R200" and offsets[1355] == "R207"
     assert offsets[1022] == "P200"
-    assert parameters.BLOCK_SHORT_DESCRIPTIONS["DP"] == "Taupunkt"
+    assert "DP" not in parameters.block_buttons
     assert cloud_modbus_register("compensate_offset") == 1235
     for dialog in (parameters, curve, timers, reopened, settings):
         dialog.close()

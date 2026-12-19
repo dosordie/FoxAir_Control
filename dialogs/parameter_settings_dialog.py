@@ -169,12 +169,10 @@ class ParameterSettingsDialog(QDialog):
         "E": "EVI/EEV",
         "C": "Compressor",
         "R": "Sollwerte",
-        "T": "Diagnose/Live",
         "Z": "Zone",
         "G": "Legionellen",
         "P": "Pumpe",
         "SG": "SG Ready",
-        "DP": "Taupunkt",
     }
 
     def __init__(self, main_window: "MainWindow"):
@@ -243,6 +241,8 @@ class ParameterSettingsDialog(QDialog):
                 continue
             if not isinstance(data, dict):
                 continue
+            if data.get("virtual") or str(data.get("type", "")).upper() in {"ASCII", "BLOCK"}:
+                continue
             if not engineering_parameter_is_visible(data, getattr(self.main_window, "settings", {})):
                 continue
             block, code, clean_name = register_meta_parts(data)
@@ -252,28 +252,19 @@ class ParameterSettingsDialog(QDialog):
                 code = " / ".join(field_codes)
                 if not block:
                     block = field_codes[0].rstrip("0123456789")
-            if not code and block == "T":
-                code = str(reg_no)
             if not code:
                 # Kompatibilitaet fuer Alt-Mappings, bei denen der Code nur im App-Label steckt.
                 m = self.PARAM_RE.search(str(data.get("name", "")) + " " + app_label)
                 if not m:
                     continue
-                block = m.group(1).upper()
+                block = block or m.group(1).upper()
                 code = f"{m.group(1).upper()}{m.group(2)}"
-            if block == "KG":
-                # KG = WP Ein/Aus Timer. Diese Register haben einen eigenen Timer-Editor
-                # und sollen die normale Parameter-Einstellungsansicht nicht ueberladen.
-                continue
-            mode = str(data.get("mode", ""))
-            # Fuer diese Ansicht sind schreibbare/parametrierbare Register interessant.
-            # Der T-Block enthält Livewerte unabhängig von Cloudcode/App-Label.
-            # Alte Parameterdefinitionen ohne mode bleiben in ihren bekannten
-            # Blöcken sichtbar. Explizit lesbare Status-/Reservegruppen nicht.
-            if block != "T" and "w" not in mode.lower() and (
-                    mode or block not in ParameterSettingsDialog.BLOCK_SHORT_DESCRIPTIONS):
-                continue
             is_engineering = str(data.get("ui_visibility", "")).lower() == "engineering"
+            mode = str(data.get("mode") or "").lower()
+            if block not in ParameterSettingsDialog.BLOCK_SHORT_DESCRIPTIONS and not (block == "ENG" and is_engineering):
+                continue
+            if mode and mode not in {"r/w", "write"}:
+                continue
             items.append({
                 "reg": reg_no,
                 "code": str(data.get("code") or code),
@@ -303,9 +294,8 @@ class ParameterSettingsDialog(QDialog):
     def _build_ui(self):
         layout = QVBoxLayout(self)
         hint = QLabel(
-            "Parameter und Diagnosewerte. Oben den Parameterblock waehlen; "
-            "die Tabelle zeigt technischen/deutschen Namen, Live-Wert und Register. "
-            "Schreiben erfolgt ueber das bekannte Einzelregister-Popup."
+            "Wähle eine Parametergruppe. Die Tabelle zeigt Name, aktuellen Wert und Register. "
+            "Zum Ändern öffne den Schreibdialog des gewünschten Parameters."
         )
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -410,7 +400,7 @@ class ParameterSettingsDialog(QDialog):
         blocks = sorted({item["block"] for item in self._items})
         # Reihenfolge wie in der Warmlink-App: H A F D E R P G C Z.
         # T/Temperatur bleibt bewusst ganz am Schluss.
-        preferred = ["H", "A", "F", "D", "E", "R", "P", "G", "C", "Z", "SG", "KG", "T"]
+        preferred = ["H", "A", "F", "D", "E", "R", "P", "G", "C", "Z", "SG"]
         ordered = [b for b in preferred if b in blocks] + [b for b in blocks if b not in preferred]
         if not self.current_block or self.current_block not in ordered:
             self.current_block = ordered[0] if ordered else ""

@@ -1262,12 +1262,13 @@
     "code": "F21",
     "function": "03/16",
     "mode": "r/w",
-    "name": "Timer-Stummschaltung aktivieren (ASM V1.3: 243E)",
+    "name": "Timer-Stummschaltung aktivieren",
     "type": "DIGI1",
     "value_map": {
       "0": "Aus",
       "1": "Ein"
-    }
+    },
+    "description": "Aktiviert die Stummschaltung per Timer. In der älteren Display-Firmware V1.3 ist dafür 0x243E dokumentiert."
   },
   "1087": {
     "app_label": "Manual Control Fan Speed",
@@ -1837,9 +1838,10 @@
     "function": "03/16",
     "last_review": "v0.2.32-user-fix-h36",
     "mode": "r/w",
-    "name": "Mischventil Regel-I (DIGI5 laut ASM-Kommentar) (ASM)",
-    "note": "Nicht mit H36 / Register 1236 verwechseln.",
-    "type": "DIGI5"
+    "name": "Mischventil Regel-I",
+    "type": "DIGI5",
+    "description": "Einstellung für den I-Anteil der Mischventilregelung.",
+    "notes": "Laut Kommentar zur Firmware verwendet der Parameter das Format DIGI5. H36 (Register 1236) steuert die Heizkurve separat."
   },
   "1137": {
     "app_current_video_value": "60 N",
@@ -4164,13 +4166,12 @@
   "1356": {
     "block": "H",
     "code": "H42",
-    "name": "H42 Einschalt-AT Gehaeusewannenheizung (D30/1437 erst wirksam, wenn AT kleiner H42 ist)",
+    "name": "Gehäusewannenheizung Außentemperaturgrenze",
     "type": "TEMP1",
-    "notes": "H42 ist die Außentemperatur-Schwelle. D30/1437 (Gehaeusewannenheizung Nachlauf nach Abtauen) wirkt erst, wenn AT kleiner als H42/1356 ist. Einheit °C.",
     "function": "03/16",
     "mode": "r/w",
     "unit": "°C",
-    "description": "Einschalt-Außentemperaturschwelle der Gehäuse-/Wannenheizung. H42 wird aus MAIN 1356 geladen und direkt mit dem lokalen T04 verglichen; die externe beziehungsweise effektive AT wird nicht verwendet. Die Abschaltung erfolgt mit ungefähr +2,0 K Hysterese.",
+    "description": "Legt die Außentemperaturschwelle für die Gehäusewannenheizung fest. Der Nachlauf nach dem Abtauen (D30, Register 1437) wird freigegeben, wenn der lokale Außenfühler T04 weniger als H42 misst. Beim Abschalten gilt eine Hysterese von etwa 2 K.",
     "temperature_source": "local_t04",
     "hysteresis": "ca. +2.0 K"
   },
@@ -4523,12 +4524,12 @@
     "function": "03/16",
     "last_review": "v0.2.32 correction 2026-06-14; user confirmed register and unit minutes",
     "mode": "r/w",
-    "name": "D30 Gehaeusewannenheizung Delays Off Time after Defrost",
-    "notes": "Achtung: nicht P15. 1437 ist sicher D30. Einheit sicher: Minuten. Erst wirksam, wenn AT kleiner H42/1356 ist.",
+    "name": "Gehäusewannenheizung Nachlauf nach dem Abtauen",
+    "notes": "Die Zuordnung zu Register 1437 wurde im Betrieb bestätigt.",
     "source": "User confirmed; used in live system",
     "type": "MINUTES",
     "unit": "min",
-    "description": "Nachlaufzeit der Gehäuse-/Wannenheizung nach dem Abtauen. D30 gehört zum Nachlaufpfad des realen GPIO-Ausgangs PD8; die Außentemperaturfreigabe erfolgt über H42/1356 und direkt über den lokalen T04. Die vollständige Timer- und Zustandslogik bleibt zu erforschen.",
+    "description": "Bestimmt die Nachlaufzeit der Gehäusewannenheizung nach dem Abtauen in Minuten. Die Freigabe über H42 (Register 1356) richtet sich nach dem lokalen Außenfühler T04. D30 gehört zum Nachlaufpfad des Ausgangs PD8. Einzelheiten zur Timer- und Zustandslogik sind noch offen.",
     "temperature_source": "local_t04"
   },
   "1438": {
@@ -4641,12 +4642,12 @@
     "function": "03/16",
     "mode": "r/w",
     "code": "H101",
-    "name": "Externer Außentemperaturfühler / External outdoor temperature sensor",
+    "name": "Externer Außentemperaturfühler",
     "name_en": "External outdoor temperature sensor",
     "type": "ENUM",
     "value_map": {
-      "0": "Normaler/interner AT-Fühler T04 / Normal/internal T04 sensor",
-      "1": "Externer AT-Fühler aktiv / External outdoor sensor enabled"
+      "0": "Normaler/interner AT-Fühler T04",
+      "1": "Externer AT-Fühler aktiv"
     },
     "description": "FW 3.4: Wählt den Außentemperaturfühler. Bei 0 wird der normale/interne T04 verwendet. Bei 1 wird der neue externe AT-Eingang verwendet; ist sein Messwert ungültig oder der Fühler offen/fehlerhaft, fällt die Regelung auf T04 zurück.",
     "description_en": "FW 3.4: Selects the outdoor temperature sensor. 0 uses the normal/internal T04 sensor. 1 selects the new external outdoor-temperature input; if its reading is invalid or the sensor is open/faulty, control falls back to T04.",

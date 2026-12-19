@@ -162,6 +162,18 @@ def test_fw34_external_outdoor_sensor_metadata_and_fallback():
     assert "including fallback" in main["2048"]["description_en"]
 
 
+def test_parameter_names_keep_technical_details_out_of_display_titles():
+    main, _display = _load_static_maps()
+    assert main["1356"]["name"] == "Gehäusewannenheizung Außentemperaturgrenze"
+    assert "D30, Register 1437" in main["1356"]["description"]
+    assert main["1463"]["name"] == "Externer Außentemperaturfühler"
+    assert main["1086"]["name"] == "Timer-Stummschaltung aktivieren"
+    assert "0x243E" in main["1086"]["description"]
+    assert main["1437"]["name"] == "Gehäusewannenheizung Nachlauf nach dem Abtauen"
+    assert main["1136"]["name"] == "Mischventil Regel-I"
+    assert "DIGI5" in main["1136"]["notes"]
+
+
 def test_reverse_engineered_temperature_sources_and_diagnostics():
     main, _display = _load_static_maps()
 

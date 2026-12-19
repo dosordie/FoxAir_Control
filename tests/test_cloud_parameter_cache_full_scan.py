@@ -38,54 +38,24 @@ def parameter_cells(dialog, register):
     pytest.fail(f"Missing parameter row {register}")
 
 
-def test_t_diagnostics_show_display_codes_and_query_real_cloud_codes(application, monkeypatch):
-    window, dialog = parameter_window("T60")
-    expected = {2065: ("T49", "T49"), 2066: ("T50", "T50"),
-                2067: ("T51", "T51"), 2023: ("T57", "T57"),
-                2032: ("T60", "T60"), 2033: ("T65", "T65"),
-                2060: ("T200", "2060"), 2054: ("T201", "2054"),
-                2059: ("T202", "2059"), 2029: ("T203", "2029"),
-                2030: ("T204", "2030"), 2031: ("T205", "2031")}
-    assert not hasattr(dialog, "app_only_cb")
-    items = {item["reg"]: item for item in dialog._visible_items()}
-    assert expected.keys() <= items.keys()
-    for row in range(dialog.table.rowCount()):
-        register = dialog.table.item(row, 0).data(Qt.UserRole)
-        if register in expected:
-            display, code = expected[register]
-            assert dialog.table.item(row, 1).text() == display
-            assert items[register]["code"] == code
-            assert gui.MainWindow._display_parts_for_register(window, register, "")[1] == display
-    requests = []
-    monkeypatch.setattr(window, "request_cloud_snapshot", requests.append)
-    monkeypatch.setattr(window, "send_read_request", lambda *a, **kw: pytest.fail("Unexpected Modbus read"))
-    dialog.read_visible_registers(auto=False)
-    assert len(requests) == 1
-    codes = requests[0].codes
-    assert {code for _, code in expected.values()} <= set(codes)
-    assert not any(code.startswith("T2") and code[1:].isdigit() and int(code[1:]) >= 200
-                   for code in codes)
-    assert "2032" not in codes
-    window.apply_cloud_rows_to_main([cloud_row(4.58, "2060"), cloud_row(1234, "T60")])
-    assert parameter_cells(dialog, 2060) == ["4.58 COP", "--", "4.58 COP"]
-    assert parameter_cells(dialog, 2032) == ["1234 h", "--", "1234 h"]
+def test_only_configuration_groups_and_registers_are_collected(application):
+    from dialogs.offline_register_browser_dialog import OfflineRegisterBrowserDialog
+
+    window, dialog = parameter_window("H01")
+    browser = OfflineRegisterBrowserDialog(window)
+    parameter_registers = {item["reg"] for item in dialog._items}
+    browser_registers = {item["reg"] for item in browser.items}
+    excluded = {1001, 2001, 2019, 2034, 1540, 1256, 2013, 2060, 2081, 1387, 6020}
+    assert excluded.isdisjoint(parameter_registers)
+    assert excluded <= browser_registers
+    assert {1160, 1486} <= parameter_registers
+    browser.close()
     dialog.close()
-
-
-def test_t_block_collection_does_not_require_a_code_or_app_label():
-    owner = SimpleNamespace(settings={}, register_defs={
-        "2060": {"block": "T", "name": "COP", "mode": "read"},
-        "2054": {"block": "T", "code": "2054", "name": "Power", "mode": "read"},
-        "1200": {"block": "P", "code": "P04", "name": "Other", "mode": "read"},
-    })
-    dialog = SimpleNamespace(main_window=owner, PARAM_RE=ParameterSettingsDialog.PARAM_RE)
-    items = ParameterSettingsDialog._collect_parameter_items(dialog)
-    assert {item["reg"] for item in items} == {2060, 2054}
 
 
 def test_parameter_membership_is_independent_of_app_labels_and_keeps_visibility_gates(application):
     from PySide6.QtWidgets import QCheckBox
-    window, dialog = parameter_window("T60")
+    window, dialog = parameter_window("R04")
     original = deepcopy(window.register_defs)
     before = {item["reg"] for item in dialog._items}
     assert not hasattr(dialog, "app_only_cb")
@@ -100,7 +70,7 @@ def test_parameter_membership_is_independent_of_app_labels_and_keeps_visibility_
     assert after == before
     window.settings["show_engineering_parameters"] = True
     engineering = {item["reg"]: item["display_code"] for item in dialog._collect_parameter_items()}
-    assert 1430 not in engineering and 1540 in engineering
+    assert 1430 not in engineering and 1540 not in engineering
     assert engineering[1492] == "H54 / R85"
     # Visibility never changes the register or Cloud write policy.
     from cloud.cloud_write_helpers import cloud_code_for_register
@@ -113,7 +83,7 @@ def test_parameter_membership_is_independent_of_app_labels_and_keeps_visibility_
 @pytest.mark.parametrize("width", [900, 1080])
 def test_parameter_controls_fit_narrow_window_and_keep_app_tooltips(application, width):
     from PySide6.QtCore import QPoint
-    window, dialog = parameter_window("T60")
+    window, dialog = parameter_window("R04")
     dialog.resize(width, 700)
     application.processEvents()
     assert dialog.width() == width
@@ -123,9 +93,8 @@ def test_parameter_controls_fit_narrow_window_and_keep_app_tooltips(application,
         corner = control.mapTo(dialog, QPoint(control.width(), control.height()))
         assert corner.x() <= dialog.width() and corner.y() <= dialog.height()
     row = next(row for row in range(dialog.table.rowCount())
-               if dialog.table.item(row, 0).data(Qt.UserRole) == 2060)
-    assert "COP/EER(ODU+IDU)" in dialog.table.item(row, 2).toolTip()
-    assert "Cloud-Abfragecode: 2060" in dialog.table.item(row, 2).toolTip()
+               if dialog.table.item(row, 0).data(Qt.UserRole) == 1160)
+    assert "Heating Power-on Return Difference" in dialog.table.item(row, 2).toolTip()
     dialog.close()
 
 
