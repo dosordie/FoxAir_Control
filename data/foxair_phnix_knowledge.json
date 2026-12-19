@@ -1014,7 +1014,7 @@
   },
   "1129": {
     "default": "0",
-    "description": "0-nicht umschalten1-WW-Seite (WW-Tank) 2-Heizseite (Pufferspeicher)",
+    "description": "Wählt in bestimmten Abtauzuständen den verwendeten Wasserkreis. 0 = aktuellen Wasserkreis beibehalten, 1 = Warmwasserkreis (Warmwasserspeicher), 2 = Heizkreis (Pufferspeicher).",
     "source": "v36 Beschreibung/App-Review",
     "source_app_video": "App-Video F/D-Block ScreenRecording_06-13-2026 12-47-25; v39"
   },

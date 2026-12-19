@@ -1730,7 +1730,7 @@
     "function": "03/16",
     "last_review": "v39",
     "mode": "r/w",
-    "name": "Wassertank-Abtauquelle im Heizung+WW/Kühlung+WW-Modus",
+    "name": "Abtauquelle",
     "type": "DIGI1",
     "value_map": {
       "0": "nicht umschalten",

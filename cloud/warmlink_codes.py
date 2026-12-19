@@ -3503,7 +3503,7 @@ def code_name(code: str) -> str:
     info = merged_cloud_metadata(code)
     register = info.get("modbus_register")
     local = current_register_definitions().get(str(register), {})
-    if (register in (1086, 1122, 1123, 1136, 1356, 1437, 1463, 2014) or code in _V35_MAIN_READS
+    if (register in (1086, 1122, 1123, 1129, 1136, 1356, 1437, 1463, 2014) or code in _V35_MAIN_READS
             or (local.get("cloud_local_unit") and local.get("unit") == "K")):
         definition = local
     else:
